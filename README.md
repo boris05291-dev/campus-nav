@@ -106,7 +106,7 @@ campus-nav/
 │   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
-├── tests/               unittest 測試（共 77 個）；test_map.json 是 4 個點的小地圖
+├── tests/               unittest 測試（共 78 個）；test_map.json 是 4 個點的小地圖
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -235,7 +235,7 @@ A\* 要找對路線，估計值不能比真正要走的花費大。照理說沿�
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **77 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **78 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -245,7 +245,7 @@ A\* 要找對路線，估計值不能比真正要走的花費大。照理說沿�
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
 | `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍 |
-| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程都一模一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣 |
+| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程都一模一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色和 `config.py` 一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
 
