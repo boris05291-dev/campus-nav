@@ -141,4 +141,5 @@ class App(tk.Tk):
         on_done = None
         if len(rest) > 0:
             on_done = lambda: self.play(rest)
-        self.map_view.play_search(result["name"], config.COMPARE_COLORS[index], result["path"], result["steps"], on_done)
+        self.map_view.play_search(result["name"], config.COMPARE_COLORS[index], result["path"], result["steps"], on_done,
+                                  result["by_round"])

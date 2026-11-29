@@ -19,7 +19,7 @@ var SLOPE = {
 // 讀進 JSON 資料，建立地點表和鄰接表（對應 Python 的 CampusGraph.load）
 function buildGraph(data) {
   var graph = {
-    places: {},      // 地點 id -> {name, type, x, y, elevation, lat, lng}
+    places: {},      // 地點 id -> {name, type, x, y, elevation, lat, lng, rooms}
     order: [],       // 地點 id 照 JSON 的順序排；JS 物件會把 "6" 這種數字 id 排到最前面，所以另外記
     adjacency: {},   // 地點 id -> [[相鄰地點 id, 距離], ...]
     edges: [],       // 所有道路
@@ -32,7 +32,9 @@ function buildGraph(data) {
       name: node.name, type: node.type, x: node.x, y: node.y,
       elevation: node.elevation === undefined ? null : node.elevation,
       lat: node.lat === undefined ? null : node.lat,
-      lng: node.lng === undefined ? null : node.lng
+      lng: node.lng === undefined ? null : node.lng,
+      // 各樓層的單位接成一個字串（小寫），搜尋用，例如打「出納」找得到 C 棟（對應 rooms_text）
+      rooms: Object.keys(node.floors || {}).map(function (f) { return node.floors[f].join(" "); }).join(" ").toLowerCase()
     };
     graph.order.push(node.id);
     graph.adjacency[node.id] = [];
@@ -295,7 +297,7 @@ function suggest(graph, text) {
     var score;
     if (text === "" || text === code) score = 0;
     else if (code.indexOf(text) === 0 || name.indexOf(text) === 0) score = 1;
-    else if (words.every(function (w) { return name.indexOf(w) !== -1; })) score = 2;
+    else if (words.every(function (w) { return (name + " " + place.rooms).indexOf(w) !== -1; })) score = 2;   // 名稱或樓層單位裡有每一個字
     else continue;
     results.push([score, place.name, id]);
   }
@@ -485,5 +487,8 @@ function turnText(x1, y1, x2, y2, x3, y3) {
 
 // 在 Node.js 裡執行時，把比對測試（tests/test_web_pathfinder.py）用到的東西匯出；在瀏覽器裡沒有 module，會直接跳過
 if (typeof module !== "undefined") {
-  module.exports = { buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord };
+  module.exports = {
+    buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
+    suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes
+  };
 }

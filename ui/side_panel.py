@@ -452,7 +452,7 @@ class SidePanel(tk.Frame):
             self.result_text.insert(tk.END, "■ " + result["name"] + "\n", "color" + str(i))
             lines = []
             lines.append("  路線長度：" + str(result["distance"]) + " 公尺")
-            if result["name"] == "Bellman-Ford":
+            if result["by_round"]:
                 lines.append("  跑了 " + str(result["visited"]) + " 輪")
             else:
                 lines.append("  處理了 " + str(result["visited"]) + " 個地點")

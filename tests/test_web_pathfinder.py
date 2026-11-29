@@ -1,7 +1,8 @@
 # tests/test_web_pathfinder.py
 # 負責：比對網頁版（docs/pathfinder.js）和 Python 版的三種演算法，結果要一模一樣。
 # 在真正的校園地圖上，33 個可以選的地點兩兩配對（1056 組），最短和最省力兩種模式、三種演算法都跑一次，
-# 比對路線、總花費、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）。
+# 比對路線、總花費、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）；
+# 也比對導航步驟（站點、距離、轉彎）、上下坡、步行時間，和搜尋地點的結果。
 # 這個測試要用 Node.js 執行 JavaScript；電腦沒有裝 Node.js 就自動跳過。
 
 import json
@@ -14,6 +15,7 @@ import unittest
 import config
 from core.graph import CampusGraph
 from core.pathfinder import a_star, bellman_ford, dijkstra
+from core.route import build_stops, route_summary, walk_minutes
 
 PATHFINDER_JS = os.path.join(os.path.dirname(__file__), "..", "docs", "pathfinder.js")
 
@@ -40,6 +42,32 @@ places.forEach(function (start) {
   });
 });
 process.stdout.write(JSON.stringify(results));
+"""
+
+# 用 Node.js 跑網頁版的「整理導航步驟」和「搜尋地點」：
+# 每組起終點的 Dijkstra 路線（最短、最省力）輸出 [buildStops, routeSummary, walkMinutes]；
+# 每個搜尋字輸出 [suggest, findPlace]
+SEARCH_WORDS = ["", "j", "J", "6", "b", "c", "圖書", "學生 停車", "出納", "註冊", "宿舍", "教授 宿舍",
+                "7-11", "停車", "球場", "籃球", "  圖書  ", "沒有這個地方"]
+NODE_ROUTE_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+var words = JSON.parse(process.argv[3]);
+var graph = pf.buildGraph(data);
+var places = data.nodes.filter(function (n) { return n.type !== "junction"; }).map(function (n) { return n.id; });
+var routes = [];
+places.forEach(function (start) {
+  places.forEach(function (end) {
+    if (start === end) return;
+    [false, true].forEach(function (useSlope) {
+      var path = pf.dijkstra(graph, start, end, useSlope)[0];
+      routes.push([pf.buildStops(graph, path), pf.routeSummary(graph, path), pf.walkMinutes(graph, path)]);
+    });
+  });
+});
+var search = words.map(function (w) { return [pf.suggest(graph, w), pf.findPlace(graph, w)]; });
+process.stdout.write(JSON.stringify({ routes: routes, search: search }));
 """
 
 
@@ -74,6 +102,36 @@ class TestWebSameAsPython(unittest.TestCase):
                         index = index + 1
         self.assertEqual(index, len(web_results))
         self.assertEqual(index, 1056 * 2 * 3)
+
+    # 網頁版的導航步驟（站點、距離、轉彎）、上下坡、步行時間，和搜尋地點的結果，都要和 Python 版一樣
+    def test_same_stops_and_search_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_ROUTE_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH, json.dumps(SEARCH_WORDS)],
+            capture_output=True, check=True,
+        ).stdout
+        web = json.loads(output.decode("utf-8"))
+
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        places = [p for p in graph.places if graph.places[p]["type"] != "junction"]
+        index = 0
+        for start in places:
+            for end in places:
+                if start == end:
+                    continue
+                for use_slope in [False, True]:
+                    path = dijkstra(graph, start, end, use_slope)[0]
+                    stops, summary, minutes = web["routes"][index]
+                    where = f"{start} → {end}（最省力：{use_slope}）"
+                    self.assertEqual(stops, [list(stop) for stop in build_stops(graph, path)], where)
+                    # 上下坡和步行時間是小數，加法順序一樣，但還是容許極小的誤差
+                    for web_value, python_value in zip(summary + [minutes], list(route_summary(graph, path)) + [walk_minutes(graph, path)]):
+                        self.assertAlmostEqual(web_value, python_value, places=9, msg=where)
+                    index = index + 1
+        self.assertEqual(index, len(web["routes"]))
+
+        for word, (web_suggest, web_find) in zip(SEARCH_WORDS, web["search"]):
+            self.assertEqual(web_suggest, graph.suggest(word), f"推薦清單不同：「{word}」")
+            self.assertEqual(web_find, graph.find_place(word), f"找到的地點不同：「{word}」")
 
 
 class TestWebConstants(unittest.TestCase):

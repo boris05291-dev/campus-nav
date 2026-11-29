@@ -17,11 +17,12 @@ import time
 import config
 from core.pathfinder import a_star, bellman_ford, dijkstra
 
-# 要比較的三種演算法：(顯示的名稱, 函式)
+# 要比較的三種演算法：(顯示的名稱, 函式, 是不是一輪一輪檢查全部道路)
+# 第三欄是 True 的（Bellman-Ford），動畫和結果寫「跑了幾輪」，其他寫「處理了幾個地點」
 ALGORITHMS = [
-    ("Dijkstra", dijkstra),
-    ("A*", a_star),
-    ("Bellman-Ford", bellman_ford),
+    ("Dijkstra", dijkstra, False),
+    ("A*", a_star, False),
+    ("Bellman-Ford", bellman_ford, True),
 ]
 
 
@@ -31,7 +32,10 @@ ALGORITHMS = [
 # via 和 start 或 end 一樣也沒關係：dijkstra 會回傳 ([via], 0)，接起來就等於沒有途經點
 # use_slope、algorithm、counter 都可以不填：預設用 dijkstra 找最短距離（見 core/pathfinder.py）
 # 有傳 counter 時，兩段的工作量會加起來
+# via 是 None 就直接找 start → end，呼叫的地方不用自己判斷有沒有途經點
 def route_via(graph, start, via, end, use_slope=False, algorithm=dijkstra, counter=None):
+    if via is None:
+        return algorithm(graph, start, end, use_slope, counter)
     counter1 = {}
     counter2 = {}
     path1, distance1 = algorithm(graph, start, via, use_slope, counter1)
@@ -68,10 +72,7 @@ def plan_route(graph, start, end, has_via, via, use_slope=False):
     if start == end and (via is None or via == start):
         return [], None, "起點和終點是同一個地方。"
 
-    if via is None:
-        path, total = dijkstra(graph, start, end, use_slope)
-    else:
-        path, total = route_via(graph, start, via, end, use_slope)
+    path, total = route_via(graph, start, via, end, use_slope)
 
     if len(path) == 0:
         return [], None, "這兩個地點之間沒有道路可以走到。"
@@ -193,23 +194,21 @@ def stairs_count(graph, path):
 # 用三種演算法各找一次同一段路（start → via → end，via 可以是 None），比較它們的差別
 # repeat：每種演算法重複跑幾次再算平均時間；只跑一次太快了，時間會是 0 或忽大忽小
 # 回傳一個清單，每種演算法一筆字典：
-#   name 名稱、path 路線、distance 實際距離、cost 演算法算出的總花費（最省力模式下含坡度，用來比較三種有沒有一樣好）、visited 處理幾個地點（Bellman-Ford 是幾輪）、
+#   name 名稱、by_round 是不是一輪一輪檢查（Bellman-Ford）、path 路線、distance 實際距離、cost 演算法算出的總花費（最省力模式下含坡度，用來比較三種有沒有一樣好）、visited 處理幾個地點（Bellman-Ford 是幾輪）、
 #   checked 檢查幾次道路、ms 平均每次花幾毫秒、steps 搜尋過程（地圖播動畫用，格式見 core/pathfinder.py）
 def compare_algorithms(graph, start, end, via=None, use_slope=False, repeat=200):
     results = []
-    for name, algorithm in ALGORITHMS:
+    for name, algorithm, by_round in ALGORITHMS:
         counter = {}
         begin = time.perf_counter()
         for i in range(repeat):
-            if via is None:
-                path, total = algorithm(graph, start, end, use_slope, counter)
-            else:
-                path, total = route_via(graph, start, via, end, use_slope, algorithm, counter)
+            path, total = route_via(graph, start, via, end, use_slope, algorithm, counter)
         seconds = time.perf_counter() - begin
 
         distance, up, down = route_summary(graph, path)
         results.append({
             "name": name,
+            "by_round": by_round,
             "path": path,
             "distance": distance,
             "cost": total,

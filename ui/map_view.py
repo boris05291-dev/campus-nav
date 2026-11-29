@@ -28,6 +28,8 @@ class MapView(tk.Canvas):
         self.on_place_click = on_place_click
         # 動畫下一步的排程編號（self.after 回傳的），沒有在播動畫時是 None
         self.animation_job = None
+        # Bellman-Ford「全部道路閃一下」結束的排程編號，沒有在閃時是 None
+        self.sweep_job = None
         self.compute_scale()
         scenery.draw_ground(self)
         self.draw_roads()
@@ -350,7 +352,8 @@ class MapView(tk.Canvas):
     # name 演算法名稱、color 顏色、path 最後找到的路線、
     # steps 搜尋過程：[(這一步處理的地點清單, 到這一步為止檢查了幾次道路), ...]（見 core/pathfinder.py）
     # on_done：播完後要做的事（例如接著播下一種演算法），不用的話傳 None
-    def play_search(self, name, color, path, steps, on_done):
+    # by_round：True 代表一輪一輪檢查全部道路（Bellman-Ford），每一步是「一輪」，全部道路會閃一下
+    def play_search(self, name, color, path, steps, on_done, by_round=False):
         self.clear_route()
         # 把這次動畫要用的資料存起來，show_search_step 每一步都會用到
         self.search_name = name
@@ -358,6 +361,7 @@ class MapView(tk.Canvas):
         self.search_path = path
         self.search_steps = steps
         self.search_done = on_done
+        self.search_by_round = by_round
         self.lit = set()   # 已經亮起來（處理過）的地點
         self.draw_marker(path[0], config.START_COLOR)
         self.draw_marker(path[-1], config.END_COLOR)
@@ -368,7 +372,7 @@ class MapView(tk.Canvas):
     def show_search_step(self, i):
         places, checked = self.search_steps[i]
         color = self.search_color
-        is_bellman = self.search_name == "Bellman-Ford"
+        is_bellman = self.search_by_round
 
         # 上一步的外框拿掉，只留這一步的
         self.delete("current")
@@ -389,7 +393,10 @@ class MapView(tk.Canvas):
                 self.create_line(self.to_canvas_points(edge["path"]), fill=color, width=config.ROAD_WIDTH,
                                  capstyle=tk.ROUND, tags=("search", "sweep"))
             self.tag_lower("sweep", "dot")
-            self.after(config.SWEEP_MS, lambda: self.delete("sweep"))
+            # 計時器存起來，停止動畫時一起取消，才不會把下一次動畫的閃爍提早刪掉
+            if self.sweep_job is not None:
+                self.after_cancel(self.sweep_job)
+            self.sweep_job = self.after(config.SWEEP_MS, self.end_sweep)
 
         # 左上角的說明
         if is_bellman:
@@ -413,7 +420,7 @@ class MapView(tk.Canvas):
         self.delete("current")
         self.draw_line_on_roads(self.search_path, self.search_color, config.ROUTE_WIDTH)
         checked = self.search_steps[-1][1]
-        if self.search_name == "Bellman-Ford":
+        if self.search_by_round:
             work = "跑了 " + str(len(self.search_steps)) + " 輪"
         else:
             work = "處理了 " + str(len(self.lit)) + " 個地點"
@@ -447,11 +454,19 @@ class MapView(tk.Canvas):
         x, y = self.to_canvas(self.graph.places[place_id]["x"], self.graph.places[place_id]["y"])
         self.create_oval(x - r, y - r, x + r, y + r, fill=color, outline="white", width=3, tags=("route", "marker"))
 
-    # 停止正在播的動畫（沒有在播就不用做什麼）
+    # Bellman-Ford「全部道路閃一下」時間到：把閃的線刪掉
+    def end_sweep(self):
+        self.sweep_job = None
+        self.delete("sweep")
+
+    # 停止正在播的動畫，連「閃一下」的計時器一起取消（沒有在播就不用做什麼）
     def stop_animation(self):
         if self.animation_job is not None:
             self.after_cancel(self.animation_job)
             self.animation_job = None
+        if self.sweep_job is not None:
+            self.after_cancel(self.sweep_job)
+            self.sweep_job = None
 
     # 清掉畫面上的路線、起終點標記和動畫；正在播的動畫也會停下來
     def clear_route(self):
