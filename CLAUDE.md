@@ -1,18 +1,48 @@
-專案：校園地圖最短路徑導航（大一程式設計期末專題）
-規則
-一律用繁體中文回答，我看不懂英文
-程式註解全部用繁體中文，每個函式上面說明它在做什麼
-只用 Python 3 內建功能（tkinter、json、heapq、unittest），不要安裝其他套件
-程式寫法要用最好的解法，但註解和對我的解釋要讓大一學生看得懂
-pathfinder.py 的 Dijkstra 已依我的要求由 Claude 撰寫（2026-11-16）；2026-11-23 經我同意加入 A*、Bellman-Ford 和坡度。之後要修改前先問我
-每次改完程式，用條列告訴我改了哪些檔案、為什麼
-架構
-data/map_data.json：地點與道路資料（elevation 是海拔公尺、可不填，用來算坡度；x、y、path 是像素座標，當初對照 1560×839 的校園地圖描出來；程式不使用背景圖，風景由 ui/scenery.py 自己畫）
-config.py：顏色、字型、走路速度、坡度係數（CLIMB_FACTOR）等常數
-core/graph.py：CampusGraph 類別，讀 JSON、建鄰接表、算權重（含坡度 step_cost、A* 用的直線距離）
-core/pathfinder.py：dijkstra、a_star、bellman_ford(graph, start, end, use_slope=False, counter=None) 回傳 (路線, 總花費)
-core/route.py：plan_route 檢查輸入再找路線、route_via 途經點、build_stops 導航步驟、route_summary 距離與上下坡、compare_algorithms 比較三種演算法
-ui/app.py、ui/map_view.py、ui/side_panel.py：tkinter 視窗
-main.py：程式入口
-tools/：檢查資料用的小工具，導航程式不會用到。split_roads.py 把道路切成約 10 公尺一小段存成 data/road_pieces.json；view_pieces.py 是把小段編號、坡度畫在地圖上的檢查畫面
-tests/：unittest 測試（test_algorithms.py 測三種演算法與坡度）
+# 專案：校園地圖最短路徑導航（大一程式設計期末專題）
+
+實踐大學高雄校區的校內導航程式：選起點、終點，用 Dijkstra／A*／Bellman-Ford 找路線，可以選「最省力路線」避開上坡。
+
+## 規則
+
+- 一律用繁體中文回答，我看不懂英文
+- 程式註解全部用繁體中文，每個函式上面說明它在做什麼
+- 只用 Python 3 內建功能（tkinter、json、heapq、math、time、unittest），不要安裝其他套件
+- 程式寫法要用最好的解法，但註解和對我的解釋要讓大一學生看得懂
+- pathfinder.py 的 Dijkstra 已依我的要求由 Claude 撰寫（2026-11-16）；2026-11-23 經我同意加入 A*、Bellman-Ford 和坡度。之後要修改前先問我
+- 每次改完程式，用條列告訴我改了哪些檔案、為什麼
+- 改完程式要跑一次全部測試，確定都通過再告訴我
+
+## 執行方式
+
+- 執行程式：`python main.py`
+- 執行測試：`python -m unittest discover -s tests`
+
+## 架構
+
+- `data/map_data.json`：地點與道路資料（elevation 是海拔公尺、可不填，用來算坡度；x、y、path 是像素座標，當初對照 1560×839 的校園地圖描出來；stairs 標樓梯；floors 是各樓層單位；程式不使用背景圖，風景由 ui/scenery.py 自己畫）
+- `config.py`：顏色、字型、走路速度、坡度係數（CLIMB_FACTOR）等常數
+- `core/graph.py`：CampusGraph 類別，讀 JSON、建鄰接表、算權重（含坡度 step_cost、A* 用的直線距離）
+- `core/pathfinder.py`：dijkstra、a_star、bellman_ford(graph, start, end, use_slope=False, counter=None) 回傳 (路線, 總花費)
+- `core/route.py`：plan_route 檢查輸入再找路線、route_via 途經點、build_stops 導航步驟、route_summary 距離與上下坡、compare_algorithms 比較三種演算法
+- `ui/app.py`、`ui/map_view.py`、`ui/side_panel.py`、`ui/scenery.py`：tkinter 視窗（ui 只負責顯示，計算都放在 core，core 不碰視窗）
+- `main.py`：程式入口
+- `tools/`：檢查資料用的小工具，導航程式不會用到。split_roads.py 把道路切成約 10 公尺一小段存成 data/road_pieces.json；view_pieces.py 是把小段編號、坡度畫在地圖上的檢查畫面
+- `tests/`：unittest 測試（test_algorithms.py 測三種演算法與坡度；test_data.py 檢查地圖資料；test_map.json 是 4 個點的小地圖）
+- `docs/`：網頁版（index.html、app.js、pathfinder.js，放在 GitHub Pages）。`docs/map_data.json` 是從 `data/` 複製過來的，改了 `data/map_data.json` 要記得一起複製
+- `README.md`：期末報告內容。改了功能或數字（測試數量、地點數、比較結果）要同步更新 README
+
+## Agent skills
+
+使用 Matt Pocock 的 skills（mattpocock-skills 外掛）。這些 skill 產生的所有文件（issue、規格、GLOSSARY.md、ADR、報告）都用繁體中文寫，程式碼裡的名稱照原本的英文。
+
+### Issue tracker
+
+issue 和規格放在 GitHub Issues（boris05291-dev/campus-nav），用 `gh` 指令操作。詳見 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用預設的五個標籤：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。詳見 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+單一情境（single-context）：專案根目錄一份 `GLOSSARY.md`，設計決策放在 `docs/adr/`。詳見 `docs/agents/domain.md`。
