@@ -89,11 +89,14 @@ campus-nav/
 │   └── side_panel.py    右邊面板：輸入框、推薦清單、按鈕、結果顯示
 ├── tools/               檢查資料用的小工具（導航程式不會用到）
 │   ├── split_roads.py   把道路切成約 10 公尺一小段，存成 data/road_pieces.json
+│   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
-├── tests/               unittest 測試（共 76 個）；test_map.json 是 4 個點的小地圖
-└── docs/                網頁版（基本找路線功能，用 JavaScript 寫的展示版）
-    ├── index.html、app.js、pathfinder.js（pathfinder.js 有三種演算法和坡度，和 Python 版結果相同）
-    └── map_data.json    地圖資料（從 data/ 複製過來的，改資料後要記得一起複製）
+├── tests/               unittest 測試（共 77 個）；test_map.json 是 4 個點的小地圖
+└── docs/                網頁版（JavaScript）：找路線、最省力路線、三種演算法比較動畫，沒網路也能直接打開
+    ├── index.html、app.js 畫面
+    ├── pathfinder.js    三種演算法和坡度，和 Python 版結果相同
+    ├── animate.js       搜尋過程動畫（主頁和簡報共用）
+    └── map_data.js      地圖資料（由 tools/copy_map_data.py 產生，改資料後要執行一次）
 ```
 
 程式執行的流程：
@@ -213,7 +216,7 @@ A\* 要找對路線，估計值不能比真正要走的花費大。照理說沿�
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **76 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **77 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -223,7 +226,7 @@ A\* 要找對路線，估計值不能比真正要走的花費大。照理說沿�
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
 | `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍 |
-| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程都一模一樣（要有 Node.js，沒有就跳過） |
+| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程都一模一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
 
@@ -249,7 +252,6 @@ A\* 要找對路線，估計值不能比真正要走的花費大。照理說沿�
 - 實際走一遍校園，修正海拔和坡度
 - 標示無障礙坡道，提供輪椅或推車可以走的路線（避開已經標好的樓梯）
 - 加入室內路線（建築物裡的樓層和電梯）
-- 讓網頁版也有坡度和演算法比較的功能
 
 ## 十二、參考資料
 

@@ -75,5 +75,20 @@ class TestWebSameAsPython(unittest.TestCase):
         self.assertEqual(index, 1056 * 2 * 3)
 
 
+class TestWebMapData(unittest.TestCase):
+
+    # docs/map_data.js（網頁版用的）要和 data/map_data.json 內容一樣；
+    # 不一樣代表改了資料卻忘了執行 python tools/copy_map_data.py
+    def test_map_data_js_is_up_to_date(self):
+        js_path = os.path.join(os.path.dirname(__file__), "..", "docs", "map_data.js")
+        with open(js_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        # 去掉前面的 `var MAP_DATA = ` 和最後的分號，剩下的就是 JSON
+        web_data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        with open(config.MAP_DATA_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual(web_data, data, "請執行 python tools/copy_map_data.py 更新 docs/map_data.js")
+
+
 if __name__ == "__main__":
     unittest.main()

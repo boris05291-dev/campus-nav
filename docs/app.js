@@ -1,9 +1,10 @@
 // docs/app.js
-// 負責：網頁版的畫面。讀 map_data.json → 畫地圖（SVG）→ 下拉選單、點地圖選地點 → 按下「開始導航」畫出路線。
-// 計算的部分（建圖、Dijkstra、整理站點）在 pathfinder.js。
+// 負責：網頁版的畫面。讀 map_data.js → 畫地圖（SVG）→ 推薦清單、點地圖選地點 →
+// 按下「開始導航」畫出路線；按下「比較三種演算法」播放搜尋過程動畫、畫長條圖。
+// 計算的部分（建圖、三種演算法、整理站點、上下坡）在 pathfinder.js；搜尋過程動畫在 animate.js。
 
 var SVG_NS = "http://www.w3.org/2000/svg";
-var WALK_SPEED = 70;   // 每分鐘走 70 公尺，和 Python 版 config.py 一樣
+var STEEP_SLOPE = SLOPE.STEEP_SLOPE;   // 坡度超過幾 % 標「陡」（數字在 pathfinder.js，和 config.py 一樣）
 var PLACE_COLORS = { building: "#2F6FB0", facility: "#3A9D5D", gate: "#D9822B" };
 
 // 風景的座標，從 ui/scenery.py 複製過來（只是裝飾，和找路線無關）
@@ -21,7 +22,11 @@ var startInput = document.getElementById("start");
 var viaInput = document.getElementById("via");
 var endInput = document.getElementById("end");
 var resultBox = document.getElementById("result");
-var routeLayer = null;   // 放路線的圖層，要清掉路線時只清這一層
+var slopeBox = document.getElementById("slope");          // 「最省力路線」勾選框
+var statusBox = document.getElementById("map-status");    // 地圖左上角的動畫說明
+var routeLayer = null;   // 放路線和動畫的圖層，要清掉路線時只清這一層
+var player = null;       // 搜尋過程動畫的播放器（animate.js）
+var compareResults = null;   // 上一次比較的結果，按「播放」按鈕時要用
 
 // 建立一個 SVG 元素，attrs 是屬性，例如 {cx: 10, fill: "red"}
 function el(tag, attrs, parent) {
@@ -210,9 +215,18 @@ function pickFromMap(id) {
   }
 }
 
-// 清掉地圖上的路線和起終點標記
+// 清掉地圖上的路線、起終點標記和動畫；正在播的動畫也會停下來
 function clearRoute() {
-  routeLayer.innerHTML = "";
+  player.stop();
+  statusBox.hidden = true;
+}
+
+// 在地圖左上角顯示動畫的說明，外框用演算法的顏色（給 animate.js 呼叫）
+function showStatus(text, color) {
+  statusBox.textContent = text;
+  statusBox.style.borderColor = color;
+  statusBox.style.color = color;
+  statusBox.hidden = false;
 }
 
 // 在地點上畫一個有白邊的大圓點，標示起點（綠）或終點（紅）
@@ -227,27 +241,41 @@ function showError(message) {
   resultBox.innerHTML = '<p class="error">' + message + "</p>";
 }
 
-// 按下「開始導航」：檢查選擇並找路線（plan_route）→ 畫紅線 → 列出每一站、轉彎、方向、總距離、步行時間
-function findRoute() {
+// 檢查輸入框的選擇並找路線（plan_route）；有問題就顯示錯誤、回傳 null
+function plan() {
   var answer = planRoute(
     graph,
     findPlace(graph, startInput.value),
     findPlace(graph, endInput.value),
     viaInput.value.trim() !== "",
-    findPlace(graph, viaInput.value)
+    findPlace(graph, viaInput.value),
+    slopeBox.checked
   );
-  var path = answer[0], total = answer[1];
-  if (answer[2] !== null) return showError(answer[2]);
+  if (answer[2] !== null) {
+    showError(answer[2]);
+    return null;
+  }
+  return answer[0];
+}
+
+// 兩站之間的平均坡度說明，例如「（上坡 4%）」、「（下坡 9%，陡）」；幾乎是平的就回傳空字串（對應 slope_note）
+function slopeNote(a, b, distance) {
+  if (distance === 0) return "";
+  var percent = climb(graph, a, b) / distance * 100;
+  if (Math.abs(percent) < 1) return "";
+  var note = (percent > 0 ? "上坡 " : "下坡 ") + Math.round(Math.abs(percent)) + "%";
+  if (Math.abs(percent) >= STEEP_SLOPE) note += "，陡";
+  return "（" + note + "）";
+}
+
+// 按下「開始導航」：找路線 → 畫紅線 → 列出總距離、上下坡、步行時間和每一站、轉彎、方向、坡度
+function findRoute() {
+  var path = plan();
+  if (path === null) return;
   var start = path[0], end = path[path.length - 1];
 
-  // 把每一段道路的折線接起來；下一段的第一個點和上一段最後一個點一樣，所以跳過
-  var points = [];
-  for (var i = 0; i < path.length - 1; i++) {
-    var segment = edgePoints(graph, path[i], path[i + 1]);
-    points = points.concat(i > 0 ? segment.slice(1) : segment);
-  }
   clearRoute();
-  var line = el("polyline", { "class": "route-line", points: pointsText(points), fill: "none", stroke: "#D7262B", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, routeLayer);
+  var line = el("polyline", { "class": "route-line", points: pointsText(routePoints(graph, path)), fill: "none", stroke: "#D7262B", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, routeLayer);
   // 路線從起點「畫」到終點：先把虛線間隔設成整條線的長度，再讓 CSS 動畫把它收回來
   var length = line.getTotalLength();
   line.style.strokeDasharray = length;
@@ -255,45 +283,121 @@ function findRoute() {
   showMarker(start, "#2E7D32");
   showMarker(end, "#C62828");
 
-  // 步行時間：和 Python 版一樣，總距離 ÷ 70，取到小數第 1 位
-  var html = '<div class="summary"><div><b>' + total + '</b><span>公尺</span></div>' +
-             '<div><b>' + (total / WALK_SPEED).toFixed(1) + '</b><span>分鐘步行</span></div></div><ol class="trail">';
+  // 最省力模式下 planRoute 回傳的是花費，所以實際距離、上下坡另外算；步行時間依坡度換算（和 Python 版一樣）
+  var summary = routeSummary(graph, path);
+  var stairs = stairsCount(graph, path);
+  var html = (slopeBox.checked ? '<p class="mode">最省力路線</p>' : "") +
+             '<div class="summary"><div><b>' + summary[0] + '</b><span>公尺</span></div>' +
+             '<div><b>' + walkMinutes(graph, path).toFixed(1) + '</b><span>分鐘步行</span></div></div>' +
+             '<p class="climb">上坡 ' + summary[1].toFixed(1) + " 公尺、下坡 " + summary[2].toFixed(1) + " 公尺" +
+             (stairs > 0 ? "<br>會經過 " + stairs + " 段樓梯" : "") + '</p><ol class="trail">';
   var stops = buildStops(graph, path);
   stops.forEach(function (stop, index) {
     // 每一站前面先寫「怎麼轉、往哪個方向、走幾公尺」，第一站是起點所以不用（和 Python 版 show_result 一樣）
     if (index > 0) {
-      var a = graph.places[stops[index - 1][0]], b = graph.places[stop[0]];
+      var previous = stops[index - 1][0];
+      var a = graph.places[previous], b = graph.places[stop[0]];
       var arrow = directionText(a.x, a.y, b.x, b.y);
       var turn = stop[2] === null ? "" : "<b>" + stop[2] + "</b>，";
-      html += '<li class="leg">' + turn + arrow + " 走 " + stop[1] + " 公尺</li>";
+      html += '<li class="leg">' + turn + arrow + " 走 " + stop[1] + " 公尺" + slopeNote(previous, stop[0], stop[1]) + "</li>";
     }
     html += '<li class="stop">' + shortName(graph, stop[0]) + "</li>";
   });
   resultBox.innerHTML = html + "</ol>";
 }
 
-// 程式開始：讀資料 → 畫地圖 → 綁定按鈕
-fetch("map_data.json")
-  .then(function (response) { return response.json(); })
-  .then(function (data) {
-    graph = buildGraph(data);
-    drawScenery();
-    drawRoads();
-    routeLayer = el("g", {}, svg);   // 路線在道路上面、地點下面
-    drawPlaces();
-    // 起點選好跳到終點；途經點選好也跳到終點；終點選好直接找路線（和 Python 版一樣）
-    setupSearchBox(startInput, function () { endInput.focus(); });
-    setupSearchBox(viaInput, function () { endInput.focus(); });
-    setupSearchBox(endInput, findRoute);
-    document.getElementById("go").addEventListener("click", findRoute);
-    // 交換起點和終點的文字；兩個都是有效地點就直接找回程（途經點不動）
-    document.getElementById("swap").addEventListener("click", function () {
-      var t = startInput.value;
-      startInput.value = endInput.value;
-      endInput.value = t;
-      if (findPlace(graph, startInput.value) !== null && findPlace(graph, endInput.value) !== null) findRoute();
-    });
-  })
-  .catch(function (error) {
-    resultBox.innerHTML = '<p class="error">讀不到地圖資料：' + error + "</p>";
+// 做一張橫的長條圖（HTML）：最大的值畫滿，其他照比例縮短，一眼看得出差幾倍（對應 make_bar_chart）
+// texts 是每條後面要寫的字，例如「30 次」
+function barChart(title, results, values, texts) {
+  var biggest = Math.max.apply(null, values.concat([0.000001]));   // 避免全部是 0 時除以 0
+  var html = '<h3 class="chart-title">' + title + '</h3><div class="chart">';
+  results.forEach(function (r, i) {
+    html += '<span class="chart-name">' + r.name + '</span><span class="chart-track">' +
+            // 最長的一條也要留 5.5em 給後面的數字，數字才不會超出面板
+            '<i style="width:calc((100% - 5.5em) * ' + Math.max(values[i] / biggest, 0.01) + ');background:' + SEARCH_COLORS[i] + '"></i>' +
+            '<em>' + texts[i] + '</em></span>';
   });
+  return html + "</div>";
+}
+
+// 依照比較結果寫幾句結論：路線花費一不一樣、誰檢查最少道路、誰最快（對應 comparison_summary）
+// 比的是花費不是距離：最省力模式下，花費一樣的路線距離可能不同
+function comparisonSummary(results) {
+  var same = results.every(function (r) { return Math.abs(r.cost - results[0].cost) <= 0.001; });
+  var least = results[0], most = results[0], fastest = results[0];
+  results.forEach(function (r) {
+    if (r.checked < least.checked) least = r;
+    if (r.checked > most.checked) most = r;
+    if (r.ms < fastest.ms) fastest = r;
+  });
+  return "<p>" + (same ? "三種演算法找到的路線花費一樣，都是最好的路線。" : "路線花費不一樣，請檢查程式！（正確的話三種應該一樣）") +
+         "檢查道路最少的是 " + least.name + "（" + least.checked + " 次），最多的是 " + most.name + "（" + most.checked + " 次）。" +
+         "跑最快的是 " + fastest.name + "。</p>" +
+         "<ul><li>Dijkstra：每次從離起點最近的地點往外擴，到終點就停。</li>" +
+         "<li>A*：多參考「離終點的直線距離」，往終點方向優先找，通常檢查得最少。</li>" +
+         "<li>Bellman-Ford：每一輪都把全部道路檢查一遍，工作量最大。</li></ul>" +
+         "<p>看動畫時注意：Dijkstra 從起點往四面八方擴散；A* 幾乎直直朝終點走；Bellman-Ford 每一輪全部道路都會閃一下，代表又全部檢查了一遍。</p>";
+}
+
+// 按下「比較三種演算法」：同一段路用三種演算法各找一次（compare_algorithms），
+// 結果區顯示長條圖、播放按鈕、各自的數字和結論，地圖上依序播放三種的搜尋過程動畫
+function compare() {
+  var path = plan();
+  if (path === null) return;
+  var via = viaInput.value.trim() !== "" ? findPlace(graph, viaInput.value) : null;
+  compareResults = compareAlgorithms(graph, path[0], path[path.length - 1], via, slopeBox.checked);
+
+  var html = '<p class="mode">三種演算法比較' + (slopeBox.checked ? "（最省力路線）" : "") + "</p>" +
+             '<p class="note">地圖共 ' + graph.order.length + " 個地點、" + graph.edges.length + " 條路</p>";
+  html += barChart("檢查道路次數（越短越好）", compareResults,
+                   compareResults.map(function (r) { return r.checked; }),
+                   compareResults.map(function (r) { return r.checked + " 次"; }));
+  html += barChart("平均每次花的時間", compareResults,
+                   compareResults.map(function (r) { return r.ms; }),
+                   compareResults.map(function (r) { return r.ms.toFixed(3) + " 毫秒"; }));
+  // 播放按鈕：三種依序播放，或只播某一種
+  html += '<h3 class="chart-title">搜尋過程動畫</h3><div class="play"><button data-play="0,1,2">▶ 三種依序播放</button>';
+  compareResults.forEach(function (r, i) {
+    html += '<button data-play="' + i + '" style="--c:' + SEARCH_COLORS[i] + '">▶ ' + r.name + "</button>";
+  });
+  html += '</div><dl class="algo">';
+  compareResults.forEach(function (r, i) {
+    html += '<dt style="--c:' + SEARCH_COLORS[i] + '">' + r.name + "</dt><dd>路線長度 " + r.distance + " 公尺・" +
+            (r.name === "Bellman-Ford" ? "跑了 " + r.visited + " 輪" : "處理了 " + r.visited + " 個地點") +
+            "・檢查道路 " + r.checked + " 次</dd>";
+  });
+  resultBox.innerHTML = html + '</dl><h3 class="chart-title">結論</h3><div class="conclusion">' + comparisonSummary(compareResults) + "</div>";
+
+  resultBox.querySelectorAll("[data-play]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      playInOrder(player, compareResults, button.getAttribute("data-play").split(",").map(Number));
+    });
+  });
+  playInOrder(player, compareResults, [0, 1, 2]);
+}
+
+// 程式開始：讀資料（map_data.js 裡的 MAP_DATA）→ 畫地圖 → 綁定按鈕
+// 資料用 <script> 載入而不是 fetch，直接雙擊打開 HTML、沒有網路也能用
+try {
+  graph = buildGraph(MAP_DATA);
+  drawScenery();
+  drawRoads();
+  routeLayer = el("g", {}, svg);   // 路線和動畫在道路上面、地點下面
+  player = makeSearchPlayer(graph, routeLayer, showStatus);
+  drawPlaces();
+  // 起點選好跳到終點；途經點選好也跳到終點；終點選好直接找路線（和 Python 版一樣）
+  setupSearchBox(startInput, function () { endInput.focus(); });
+  setupSearchBox(viaInput, function () { endInput.focus(); });
+  setupSearchBox(endInput, findRoute);
+  document.getElementById("go").addEventListener("click", findRoute);
+  document.getElementById("compare").addEventListener("click", compare);
+  // 交換起點和終點的文字；兩個都是有效地點就直接找回程（途經點不動）
+  document.getElementById("swap").addEventListener("click", function () {
+    var t = startInput.value;
+    startInput.value = endInput.value;
+    endInput.value = t;
+    if (findPlace(graph, startInput.value) !== null && findPlace(graph, endInput.value) !== null) findRoute();
+  });
+} catch (error) {
+  resultBox.innerHTML = '<p class="error">讀不到地圖資料：' + error + "</p>";
+}

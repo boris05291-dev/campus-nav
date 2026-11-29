@@ -324,9 +324,18 @@ function findPlace(graph, text) {
   return ids.length === 1 ? ids[0] : null;
 }
 
-// 「start → via → end」：跑兩次 dijkstra 再接起來，任何一段走不到就回傳 [[], Infinity]（對應 route_via）
-function routeVia(graph, start, via, end) {
-  var a = dijkstra(graph, start, via), b = dijkstra(graph, via, end);
+// 「start → via → end」：跑兩次演算法再接起來，任何一段走不到就回傳 [[], Infinity]（對應 route_via）
+// algorithm 不填就用 dijkstra；有傳 counter 時，兩段的工作量和搜尋過程會接起來
+function routeVia(graph, start, via, end, useSlope, algorithm, counter) {
+  algorithm = algorithm || dijkstra;
+  var c1 = {}, c2 = {};
+  var a = algorithm(graph, start, via, useSlope, c1), b = algorithm(graph, via, end, useSlope, c2);
+  if (counter) {
+    counter.visited = c1.visited + c2.visited;
+    counter.checked = c1.checked + c2.checked;
+    // 第二段的「檢查了幾次道路」要加上第一段已經檢查的次數
+    counter.steps = c1.steps.concat(c2.steps.map(function (s) { return [s[0], s[1] + c1.checked]; }));
+  }
   if (a[0].length === 0 || b[0].length === 0) return [[], Infinity];
   // b 的第一個點就是 via，已經在 a 的最後面了，所以跳過
   return [a[0].concat(b[0].slice(1)), a[1] + b[1]];
@@ -334,16 +343,87 @@ function routeVia(graph, start, via, end) {
 
 // 檢查使用者的選擇，沒問題才找路線，回傳 [路線, 總距離, 錯誤訊息]（對應 plan_route）
 // start、end、via 是地點 id（找不到時是 null）；hasVia：途經點有沒有填字
-function planRoute(graph, start, end, hasVia, via) {
+// useSlope 是 true 時找最省力的路，這時「總距離」其實是花費，真正走幾公尺要用 routeSummary 算
+function planRoute(graph, start, end, hasVia, via, useSlope) {
   if (start === null) return [[], null, "找不到起點。請從推薦清單選一個地點。"];
   if (end === null) return [[], null, "找不到終點。請從推薦清單選一個地點。"];
   if (!hasVia) via = null;
   else if (via === null) return [[], null, "找不到途經點。請從推薦清單選一個地點，或把它清空。"];
   if (start === end && (via === null || via === start)) return [[], null, "起點和終點是同一個地方。"];
 
-  var answer = via === null ? dijkstra(graph, start, end) : routeVia(graph, start, via, end);
+  var answer = via === null ? dijkstra(graph, start, end, useSlope) : routeVia(graph, start, via, end, useSlope);
   if (answer[0].length === 0) return [[], null, "這兩個地點之間沒有道路可以走到。"];
   return [answer[0], answer[1], null];
+}
+
+// 兩個直接相連的地點之間的道路距離（對應 distance_between）
+function distanceBetween(graph, a, b) {
+  return graph.edgeLookup[a + "|" + b].distance;
+}
+
+// 整條路線的 [實際距離, 總共上坡幾公尺, 總共下坡幾公尺]（對應 route_summary）
+// 最省力模式下演算法回傳的是花費，所以實際距離要沿著路線另外加
+function routeSummary(graph, path) {
+  var distance = 0, up = 0, down = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    distance = distance + distanceBetween(graph, path[i], path[i + 1]);
+    var c = climb(graph, path[i], path[i + 1]);
+    if (c > 0) up = up + c;
+    else down = down - c;
+  }
+  return [distance, up, down];
+}
+
+// 步行時間（分鐘）：每段都依坡度換算成「等於平地走幾公尺」，加起來除以走路速度（對應 walk_minutes）
+var WALK_SPEED = 70;   // 每分鐘 70 公尺，和 config.py 一樣
+function walkMinutes(graph, path) {
+  var total = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    total = total + stepCost(graph, path[i], path[i + 1], distanceBetween(graph, path[i], path[i + 1]), true);
+  }
+  return total / WALK_SPEED;
+}
+
+// 路線上有幾段樓梯（對應 stairs_count）
+function stairsCount(graph, path) {
+  var count = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    if (isStairs(graph, path[i], path[i + 1])) count = count + 1;
+  }
+  return count;
+}
+
+// 把路線每一段道路的折線接成一條，畫路線用；下一段的第一個點和上一段最後一個點一樣，所以跳過
+function routePoints(graph, path) {
+  var points = [];
+  for (var i = 0; i < path.length - 1; i++) {
+    var segment = edgePoints(graph, path[i], path[i + 1]);
+    points = points.concat(i > 0 ? segment.slice(1) : segment);
+  }
+  return points;
+}
+
+// 三種演算法：名稱和函式，比較時照這個順序（和 Python 的 ALGORITHMS 一樣）
+var ALGORITHMS = [["Dijkstra", dijkstra], ["A*", aStar], ["Bellman-Ford", bellmanFord]];
+
+// 用三種演算法各找一次同一段路（start → via → end，via 可以是 null），比較它們的差別（對應 compare_algorithms）
+// repeat：每種重複跑幾次再算平均時間，只跑一次太快，時間會是 0 或忽大忽小
+// 回傳每種演算法一筆：{name, path, distance 實際距離, cost 花費, visited, checked, ms 平均毫秒, steps 搜尋過程}
+function compareAlgorithms(graph, start, end, via, useSlope, repeat) {
+  repeat = repeat || 200;
+  return ALGORITHMS.map(function (pair) {
+    var counter = {}, answer;
+    var begin = performance.now();
+    for (var i = 0; i < repeat; i++) {
+      answer = via === null ? pair[1](graph, start, end, useSlope, counter)
+                            : routeVia(graph, start, via, end, useSlope, pair[1], counter);
+    }
+    var ms = (performance.now() - begin) / repeat;
+    return {
+      name: pair[0], path: answer[0], distance: routeSummary(graph, answer[0])[0], cost: answer[1],
+      visited: counter.visited, checked: counter.checked, ms: ms, steps: counter.steps
+    };
+  });
 }
 
 // 把路線整理成導航步驟：跳過路口，路口那幾段的距離加到下一站（對應 build_stops）
@@ -403,7 +483,9 @@ function turnText(x1, y1, x2, y2, x3, y3) {
 if (typeof module !== "undefined") {
   module.exports = {
     buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
-    stepCost: stepCost, buildStops: buildStops, suggest: suggest,
+    stepCost: stepCost, buildStops: buildStops, suggest: suggest, routeVia: routeVia,
+    routeSummary: routeSummary, walkMinutes: walkMinutes, stairsCount: stairsCount,
+    compareAlgorithms: compareAlgorithms,
     findPlace: findPlace, planRoute: planRoute, directionText: directionText
   };
 }
