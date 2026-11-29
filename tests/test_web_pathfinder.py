@@ -1,0 +1,79 @@
+# tests/test_web_pathfinder.py
+# 負責：比對網頁版（docs/pathfinder.js）和 Python 版的三種演算法，結果要一模一樣。
+# 在真正的校園地圖上，33 個可以選的地點兩兩配對（1056 組），最短和最省力兩種模式、三種演算法都跑一次，
+# 比對路線、總花費、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）。
+# 這個測試要用 Node.js 執行 JavaScript；電腦沒有裝 Node.js 就自動跳過。
+
+import json
+import os
+import shutil
+import subprocess
+import unittest
+
+import config
+from core.graph import CampusGraph
+from core.pathfinder import a_star, bellman_ford, dijkstra
+
+PATHFINDER_JS = os.path.join(os.path.dirname(__file__), "..", "docs", "pathfinder.js")
+
+# 用 Node.js 執行的程式：讀地圖、跑全部組合，把結果用 JSON 印出來
+# 每一筆結果是 [路線, 總花費, 處理幾個地點, 檢查幾次道路, 搜尋過程]
+NODE_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+var graph = pf.buildGraph(data);
+var places = data.nodes.filter(function (n) { return n.type !== "junction"; }).map(function (n) { return n.id; });
+var algorithms = [pf.dijkstra, pf.aStar, pf.bellmanFord];
+var results = [];
+places.forEach(function (start) {
+  places.forEach(function (end) {
+    if (start === end) return;
+    [false, true].forEach(function (useSlope) {
+      algorithms.forEach(function (algorithm) {
+        var counter = {};
+        var answer = algorithm(graph, start, end, useSlope, counter);
+        results.push([answer[0], answer[1], counter.visited, counter.checked, counter.steps]);
+      });
+    });
+  });
+});
+process.stdout.write(JSON.stringify(results));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "沒有安裝 Node.js，跳過網頁版的比對")
+class TestWebSameAsPython(unittest.TestCase):
+
+    # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
+    def test_same_results_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH],
+            capture_output=True, check=True,
+        ).stdout
+        web_results = json.loads(output.decode("utf-8"))
+
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        places = [p for p in graph.places if graph.places[p]["type"] != "junction"]
+        index = 0
+        for start in places:
+            for end in places:
+                if start == end:
+                    continue
+                for use_slope in [False, True]:
+                    for algorithm in [dijkstra, a_star, bellman_ford]:
+                        counter = {}
+                        path, cost = algorithm(graph, start, end, use_slope, counter)
+                        # Python 的 steps 每一步是 tuple，JSON 讀回來是 list，先換成一樣的格式再比
+                        steps = [[places_in_step, checked] for places_in_step, checked in counter["steps"]]
+                        expected = [path, cost, counter["visited"], counter["checked"], steps]
+                        if web_results[index] != expected:
+                            self.fail(f"{algorithm.__name__} {start} → {end}（最省力：{use_slope}）結果不同：\n"
+                                      f"網頁版：{web_results[index][:4]}\nPython：{expected[:4]}")
+                        index = index + 1
+        self.assertEqual(index, len(web_results))
+        self.assertEqual(index, 1056 * 2 * 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
