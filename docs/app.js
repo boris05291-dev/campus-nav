@@ -3,8 +3,6 @@
 // 按下「開始導航」畫出路線；按下「比較三種演算法」播放搜尋過程動畫、畫長條圖。
 // 計算的部分（建圖、三種演算法、整理站點、上下坡）在 pathfinder.js；畫地圖在 map.js；搜尋過程動畫在 animate.js。
 
-var STEEP_SLOPE = SLOPE.STEEP_SLOPE;   // 坡度超過幾 % 標「陡」（數字在 pathfinder.js，和 config.py 一樣）
-
 var graph = null;
 var svg = document.getElementById("map");
 var startInput = document.getElementById("start");
@@ -96,7 +94,7 @@ function pickFromMap(id) {
     startInput.value = name;
     endInput.value = "";
     clearRoute();
-    showMarker(id, "#2E7D32");
+    drawMarker(graph, routeLayer, id, START_COLOR);
     resultBox.innerHTML = '<p class="note">已選起點，請再點一個地點當終點。</p>';
   } else {
     endInput.value = name;
@@ -118,12 +116,6 @@ function showStatus(text, color) {
   statusBox.hidden = false;
 }
 
-// 在地點上畫一個有白邊的大圓點，標示起點（綠）或終點（紅）
-function showMarker(id, color) {
-  var p = graph.places[id];
-  el("circle", { cx: p.x, cy: p.y, r: 9, fill: color, stroke: "#fff", "stroke-width": 3 }, routeLayer);
-}
-
 // 顯示一行錯誤訊息
 function showError(message) {
   clearRoute();
@@ -131,20 +123,16 @@ function showError(message) {
 }
 
 // 檢查輸入框的選擇並找路線（plan_route）；有問題就顯示錯誤、回傳 null
+// 沒問題回傳 {path 路線, via 途經點 id（沒填是 null）}，比較三種演算法時要用到 via
 function plan() {
-  var answer = planRoute(
-    graph,
-    findPlace(graph, startInput.value),
-    findPlace(graph, endInput.value),
-    viaInput.value.trim() !== "",
-    findPlace(graph, viaInput.value),
-    slopeBox.checked
-  );
+  var hasVia = viaInput.value.trim() !== "";
+  var via = hasVia ? findPlace(graph, viaInput.value) : null;
+  var answer = planRoute(graph, findPlace(graph, startInput.value), findPlace(graph, endInput.value), hasVia, via, slopeBox.checked);
   if (answer[2] !== null) {
     showError(answer[2]);
     return null;
   }
-  return answer[0];
+  return { path: answer[0], via: via };
 }
 
 // 兩站之間的平均坡度說明，例如「（上坡 4%）」、「（下坡 9%，陡）」；幾乎是平的就回傳空字串（對應 slope_note）
@@ -153,24 +141,19 @@ function slopeNote(a, b, distance) {
   var percent = climb(graph, a, b) / distance * 100;
   if (Math.abs(percent) < 1) return "";
   var note = (percent > 0 ? "上坡 " : "下坡 ") + Math.round(Math.abs(percent)) + "%";
-  if (Math.abs(percent) >= STEEP_SLOPE) note += "，陡";
+  if (Math.abs(percent) >= SLOPE.STEEP_SLOPE) note += "，陡";
   return "（" + note + "）";
 }
 
 // 按下「開始導航」：找路線 → 畫紅線 → 列出總距離、上下坡、步行時間和每一站、轉彎、方向、坡度
 function findRoute() {
-  var path = plan();
-  if (path === null) return;
-  var start = path[0], end = path[path.length - 1];
+  var planned = plan();
+  if (planned === null) return;
+  var path = planned.path;
 
   clearRoute();
-  var line = el("polyline", { "class": "route-line", points: pointsText(routePoints(graph, path)), fill: "none", stroke: "#D7262B", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, routeLayer);
-  // 路線從起點「畫」到終點：先把虛線間隔設成整條線的長度，再讓 CSS 動畫把它收回來
-  var length = line.getTotalLength();
-  line.style.strokeDasharray = length;
-  line.style.strokeDashoffset = length;
-  showMarker(start, "#2E7D32");
-  showMarker(end, "#C62828");
+  drawRoute(graph, routeLayer, path, "#D7262B", 6, true);   // 從起點「畫」到終點（map.js）
+  drawEnds(graph, routeLayer, path);
 
   // 最省力模式下 planRoute 回傳的是花費，所以實際距離、上下坡另外算；步行時間依坡度換算（和 Python 版一樣）
   var summary = routeSummary(graph, path);
@@ -231,10 +214,10 @@ function comparisonSummary(results) {
 // 按下「比較三種演算法」：同一段路用三種演算法各找一次（compare_algorithms），
 // 結果區顯示長條圖、播放按鈕、各自的數字和結論，地圖上依序播放三種的搜尋過程動畫
 function compare() {
-  var path = plan();
-  if (path === null) return;
-  var via = viaInput.value.trim() !== "" ? findPlace(graph, viaInput.value) : null;
-  compareResults = compareAlgorithms(graph, path[0], path[path.length - 1], via, slopeBox.checked);
+  var planned = plan();
+  if (planned === null) return;
+  var path = planned.path;
+  compareResults = compareAlgorithms(graph, path[0], path[path.length - 1], planned.via, slopeBox.checked);
 
   var html = '<p class="mode">三種演算法比較' + (slopeBox.checked ? "（最省力路線）" : "") + "</p>" +
              '<p class="note">地圖共 ' + graph.order.length + " 個地點、" + graph.edges.length + " 條路</p>";
@@ -252,7 +235,7 @@ function compare() {
   html += '</div><dl class="algo">';
   compareResults.forEach(function (r, i) {
     html += '<dt style="--c:' + SEARCH_COLORS[i] + '">' + r.name + "</dt><dd>路線長度 " + r.distance + " 公尺・" +
-            (r.name === "Bellman-Ford" ? "跑了 " + r.visited + " 輪" : "處理了 " + r.visited + " 個地點") +
+            (r.byRound ? "跑了 " + r.visited + " 輪" : "處理了 " + r.visited + " 個地點") +
             "・檢查道路 " + r.checked + " 次</dd>";
   });
   resultBox.innerHTML = html + '</dl><h3 class="chart-title">結論</h3><div class="conclusion">' + comparisonSummary(compareResults) + "</div>";

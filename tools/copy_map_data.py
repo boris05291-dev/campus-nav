@@ -7,9 +7,15 @@
 
 import json
 import os
+import sys
 
-ROOT = os.path.join(os.path.dirname(__file__), "..")
-SOURCE = os.path.join(ROOT, "data", "map_data.json")
+# 讓這個檔案找得到上一層的 config.py（因為它放在 tools/ 資料夾裡）
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import config
+
+SOURCE = config.MAP_DATA_PATH   # 地圖資料的路徑只在 config.py 寫一次
 TARGET = os.path.join(ROOT, "docs", "map_data.js")
 
 HEADER = "// 由 tools/copy_map_data.py 從 data/map_data.json 產生，不要直接改這個檔案\nvar MAP_DATA = "

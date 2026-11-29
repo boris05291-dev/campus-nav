@@ -4,6 +4,8 @@
 # 只用 Python 內建功能，但需要 Windows 和 Microsoft Word（用 PowerShell 操作 Word）。
 # 改了 README 之後執行一次：python tools/make_report.py
 # 產生的檔案：report/期末報告.docx、report/期末報告.pdf
+# shortcut: 只會轉 README 用到的 Markdown 語法（標題、段落、清單、表格、程式碼、引用、圖片、粗體、行內程式碼、連結），
+#           README 開始用新語法（例如刪除線、腳註）時要在 markdown_to_html 補上
 
 import base64
 import html

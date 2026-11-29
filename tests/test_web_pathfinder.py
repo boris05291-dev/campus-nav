@@ -6,6 +6,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -73,6 +74,21 @@ class TestWebSameAsPython(unittest.TestCase):
                         index = index + 1
         self.assertEqual(index, len(web_results))
         self.assertEqual(index, 1056 * 2 * 3)
+
+
+class TestWebConstants(unittest.TestCase):
+
+    # 網頁版從 config.py 手抄的常數（走路速度、三種演算法的顏色）要和 Python 版一樣，改了一邊忘了改另一邊會失敗
+    def test_constants_same_as_config(self):
+        docs = os.path.join(os.path.dirname(__file__), "..", "docs")
+        with open(os.path.join(docs, "pathfinder.js"), "r", encoding="utf-8") as f:
+            pathfinder = f.read()
+        with open(os.path.join(docs, "animate.js"), "r", encoding="utf-8") as f:
+            animate = f.read()
+        walk_speed = re.search(r"var WALK_SPEED = (\d+);", pathfinder).group(1)
+        colors = re.search(r"var SEARCH_COLORS = (\[.*?\]);", animate).group(1)
+        self.assertEqual(int(walk_speed), config.WALK_SPEED)
+        self.assertEqual(json.loads(colors), config.COMPARE_COLORS)
 
 
 class TestWebMapData(unittest.TestCase):

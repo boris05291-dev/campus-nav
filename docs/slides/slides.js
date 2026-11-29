@@ -44,26 +44,6 @@ function search(algorithm, useSlope) {
   return { path: answer[0], steps: counter.steps };
 }
 
-// 在 layer 上畫一條路線，animated 是 true 時從起點「畫」到終點
-function drawRoute(layer, path, color, width, animated) {
-  var line = svgLine(routePoints(graph, path), color, width, layer);
-  if (animated) {
-    var length = line.getTotalLength();
-    line.style.strokeDasharray = length;
-    line.style.strokeDashoffset = length;
-    line.classList.add("draw");
-  }
-  return line;
-}
-
-// 在 layer 上畫起點（綠）和終點（紅）的圓點
-function drawEnds(layer, path) {
-  [[path[0], "#2E7D32"], [path[path.length - 1], "#C62828"]].forEach(function (m) {
-    var p = graph.places[m[0]];
-    el("circle", { cx: p.x, cy: p.y, r: 9, fill: m[1], stroke: "#fff", "stroke-width": 3 }, layer);
-  });
-}
-
 // ===== 第 1 頁：封面，地圖上畫一條路線 =====
 (function () {
   var map = makeMap(document.getElementById("cover-map"));
@@ -71,8 +51,8 @@ function drawEnds(layer, path) {
   pages.cover = {
     enter: function () {
       map.layer.innerHTML = "";
-      drawRoute(map.layer, path, "#D7262B", 7, true);
-      drawEnds(map.layer, path);
+      drawRoute(graph, map.layer, path, "#D7262B", 7, true);
+      drawEnds(graph, map.layer, path);
     }
   };
 })();
@@ -130,7 +110,7 @@ function drawEnds(layer, path) {
   // 從頭開始播；manual 是 true 時等按「下一步」
   function start(manual) {
     var r = search(dijkstra, false);
-    player.play("Dijkstra", SEARCH_COLORS[0], r.path, r.steps, null, manual);
+    player.play(0, r.path, r.steps, null, manual);
     pairText.innerHTML = "起點：<b>" + placeName(pair.start) + "</b> → 終點：<b>" + placeName(pair.end) +
                          "</b><br><span class='small'>點地圖上的兩個地點可以換</span>";
   }
@@ -163,8 +143,8 @@ function drawEnds(layer, path) {
   // 兩邊同時從頭開始播
   function play() {
     var d = search(dijkstra, false), a = search(aStar, false);
-    playerD.play("Dijkstra", SEARCH_COLORS[0], d.path, d.steps);
-    playerA.play("A*", SEARCH_COLORS[1], a.path, a.steps);
+    playerD.play(0, d.path, d.steps);
+    playerA.play(1, a.path, a.steps);
   }
 
   document.getElementById("astar-play").addEventListener("click", play);
@@ -179,7 +159,7 @@ function drawEnds(layer, path) {
   // 從頭開始播
   function play() {
     var r = search(bellmanFord, false);
-    player.play("Bellman-Ford", SEARCH_COLORS[2], r.path, r.steps);
+    player.play(2, r.path, r.steps);
   }
 
   document.getElementById("bellman-play").addEventListener("click", play);
@@ -200,11 +180,11 @@ function drawEnds(layer, path) {
   function show(which) {
     var other = which === "short" ? "easy" : "short";
     map.layer.innerHTML = "";
-    var faint = drawRoute(map.layer, routes[other][0], routes[other][1], 5, false);
+    var faint = drawRoute(graph, map.layer, routes[other][0], routes[other][1], 5, false);
     faint.setAttribute("stroke-opacity", 0.45);
     faint.setAttribute("stroke-dasharray", "10 8");
-    drawRoute(map.layer, routes[which][0], routes[which][1], 7, true);
-    drawEnds(map.layer, routes[which][0]);
+    drawRoute(graph, map.layer, routes[which][0], routes[which][1], 7, true);
+    drawEnds(graph, map.layer, routes[which][0]);
     var summary = routeSummary(graph, routes[which][0]);
     document.getElementById("slope-distance").textContent = summary[0];
     document.getElementById("slope-up").textContent = summary[1].toFixed(1);

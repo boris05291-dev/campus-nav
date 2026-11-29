@@ -55,7 +55,7 @@
 
 - **網頁版**：<https://boris05291-dev.github.io/campus-nav/>，用 JavaScript 照 Python 版改寫，一樣有最省力路線和三種演算法比較動畫，手機也能用；沒有網路時直接雙擊 `docs/index.html` 也能打開
 - 網頁版的三種演算法和 Python 版跑 1056 組起終點、兩種模式，路線和搜尋過程都一模一樣（有自動測試檢查）
-- **互動簡報**：`docs/slides/index.html`（網頁版也有連結），12 頁，期末報告用。可以在簡報裡一步一步看 Dijkstra 擴散、讓 A* 和 Dijkstra 並排同時跑、切換最短和最省力路線。→ ← 換頁，F 全螢幕
+- **互動簡報**：<https://boris05291-dev.github.io/campus-nav/slides/>（沒有網路時雙擊 `docs/slides/index.html`），12 頁，期末報告用。可以在簡報裡一步一步看 Dijkstra 擴散、讓 A* 和 Dijkstra 並排同時跑、切換最短和最省力路線。→ ← 換頁，F 全螢幕
 
 ### 5. 其他貼心設計
 - 滑鼠移到地點上，會顯示全名和海拔

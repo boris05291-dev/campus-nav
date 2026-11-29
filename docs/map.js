@@ -60,13 +60,47 @@ function drawScenery(svg, graph) {
   });
 }
 
+// 建立一條沿著折線 points 的圓頭線，放進 parent（道路、路線、動畫都用它）
+function svgLine(points, color, width, parent) {
+  return el("polyline", {
+    points: pointsText(points), fill: "none", stroke: color, "stroke-width": width,
+    "stroke-linecap": "round", "stroke-linejoin": "round"
+  }, parent);
+}
+
 // 畫道路：先畫全部的綠色邊線，再畫白色路面，路口才會接得乾淨
 function drawRoads(svg, graph) {
   [["#8CA872", 8], ["#FFFFFF", 5]].forEach(function (style) {
-    graph.edges.forEach(function (e) {
-      el("polyline", { points: pointsText(e.path), fill: "none", stroke: style[0], "stroke-width": style[1], "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
-    });
+    graph.edges.forEach(function (e) { svgLine(e.path, style[0], style[1], svg); });
   });
+}
+
+var START_COLOR = "#2E7D32";   // 起點標記（綠），和 config.py 一樣
+var END_COLOR = "#C62828";     // 終點標記（紅），和 config.py 一樣
+
+// 在地點 id 上畫一個有白邊的大圓點（起點或終點標記）
+function drawMarker(graph, layer, id, color) {
+  var p = graph.places[id];
+  el("circle", { cx: p.x, cy: p.y, r: 9, fill: color, stroke: "#fff", "stroke-width": 3 }, layer);
+}
+
+// 在路線的頭尾畫起點（綠）和終點（紅）標記
+function drawEnds(graph, layer, path) {
+  drawMarker(graph, layer, path[0], START_COLOR);
+  drawMarker(graph, layer, path[path.length - 1], END_COLOR);
+}
+
+// 在 layer 上畫一條路線；animated 是 true 時從起點「畫」到終點：
+// 先把虛線間隔設成整條線的長度（整條看不見），再讓頁面 CSS 的 .draw 動畫把它收回來
+function drawRoute(graph, layer, path, color, width, animated) {
+  var line = svgLine(routePoints(graph, path), color, width, layer);
+  if (animated) {
+    var length = line.getTotalLength();
+    line.style.strokeDasharray = length;
+    line.style.strokeDashoffset = length;
+    line.classList.add("draw");
+  }
+  return line;
 }
 
 // 檢查兩個方框 {x, y, width, height} 有沒有重疊
@@ -76,6 +110,12 @@ function overlap(a, b) {
 
 // 畫可以選的地點（圓點 + 名稱）；點下去會呼叫 onPick(地點 id)，不需要點選就傳 null
 // 名稱依序試「下、右、左、上」，都不行再試「更下面、更上面」，用第一個不會蓋到別的名稱或圓點的位置
+// 排名稱要一直量文字大小（getBBox），很花時間；同一頁的每張地圖排出來都一樣，所以第一張排好就記在
+// labelSpots（地點 id → 用第幾個位置），簡報的 7 張地圖之後就直接照用
+var LABEL_POSITIONS = [[0, 9, "middle", "hanging"], [9, 0, "start", "middle"], [-9, 0, "end", "middle"],
+                       [0, -9, "middle", "auto"], [0, 28, "middle", "hanging"], [0, -28, "middle", "auto"]];
+var labelSpots = null;
+
 function drawPlaces(svg, graph, onPick) {
   var ids = Object.keys(graph.places).filter(function (id) { return graph.places[id].type !== "junction"; });
   var taken = [];   // 已經被圓點或名稱佔用的範圍
@@ -97,23 +137,34 @@ function drawPlaces(svg, graph, onPick) {
   });
 
   // 第二輪：放名稱
+  var firstMap = labelSpots === null;
+  if (firstMap) labelSpots = {};
   ids.forEach(function (id) {
     var p = graph.places[id];
     var text = el("text", {}, groups[id]);
     text.textContent = shortName(graph, id).split("、")[0];
-    var positions = [[0, 9, "middle", "hanging"], [9, 0, "start", "middle"], [-9, 0, "end", "middle"], [0, -9, "middle", "auto"], [0, 28, "middle", "hanging"], [0, -28, "middle", "auto"]];
-    for (var i = 0; i <= positions.length; i++) {
-      var pos = positions[i % positions.length];   // 四個都重疊就回到「下面」
+    // 把名稱放到第 i 個位置；第一張地圖才量它佔的範圍
+    function placeAt(i) {
+      var pos = LABEL_POSITIONS[i];
       text.setAttribute("x", p.x + pos[0]);
       text.setAttribute("y", p.y + pos[1]);
       text.setAttribute("text-anchor", pos[2]);
       text.setAttribute("dominant-baseline", pos[3]);
-      var box = text.getBBox();
-      if (i === positions.length || !taken.some(function (t) { return overlap(box, t); })) {
-        taken.push(box);
-        break;
-      }
+      return firstMap ? text.getBBox() : null;
     }
+    if (!firstMap) {
+      placeAt(labelSpots[id]);
+      return;
+    }
+    // 找第一個不重疊的位置；六個都重疊就用「下面」
+    var spot = 0, box = null;
+    for (var i = 0; i < LABEL_POSITIONS.length && box === null; i++) {
+      var b = placeAt(i);
+      if (!taken.some(function (t) { return overlap(b, t); })) { spot = i; box = b; }
+    }
+    if (box === null) box = placeAt(0);
+    taken.push(box);
+    labelSpots[id] = spot;
   });
 }
 

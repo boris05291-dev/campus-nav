@@ -326,8 +326,10 @@ function findPlace(graph, text) {
 
 // 「start → via → end」：跑兩次演算法再接起來，任何一段走不到就回傳 [[], Infinity]（對應 route_via）
 // algorithm 不填就用 dijkstra；有傳 counter 時，兩段的工作量和搜尋過程會接起來
+// via 是 null 就直接找 start → end，呼叫的地方不用再自己判斷有沒有途經點
 function routeVia(graph, start, via, end, useSlope, algorithm, counter) {
   algorithm = algorithm || dijkstra;
+  if (via === null) return algorithm(graph, start, end, useSlope, counter);
   var c1 = {}, c2 = {};
   var a = algorithm(graph, start, via, useSlope, c1), b = algorithm(graph, via, end, useSlope, c2);
   if (counter) {
@@ -351,7 +353,7 @@ function planRoute(graph, start, end, hasVia, via, useSlope) {
   else if (via === null) return [[], null, "找不到途經點。請從推薦清單選一個地點，或把它清空。"];
   if (start === end && (via === null || via === start)) return [[], null, "起點和終點是同一個地方。"];
 
-  var answer = via === null ? dijkstra(graph, start, end, useSlope) : routeVia(graph, start, via, end, useSlope);
+  var answer = routeVia(graph, start, via, end, useSlope);
   if (answer[0].length === 0) return [[], null, "這兩個地點之間沒有道路可以走到。"];
   return [answer[0], answer[1], null];
 }
@@ -403,24 +405,26 @@ function routePoints(graph, path) {
   return points;
 }
 
-// 三種演算法：名稱和函式，比較時照這個順序（和 Python 的 ALGORITHMS 一樣）
-var ALGORITHMS = [["Dijkstra", dijkstra], ["A*", aStar], ["Bellman-Ford", bellmanFord]];
+// 三種演算法，比較時照這個順序（和 Python 的 ALGORITHMS 一樣）
+// byRound：是不是「一輪一輪」檢查全部道路（Bellman-Ford）；動畫和說明文字看這個決定要寫「輪」還是「地點」
+var ALGORITHMS = [
+  { name: "Dijkstra", run: dijkstra, byRound: false },
+  { name: "A*", run: aStar, byRound: false },
+  { name: "Bellman-Ford", run: bellmanFord, byRound: true }
+];
 
 // 用三種演算法各找一次同一段路（start → via → end，via 可以是 null），比較它們的差別（對應 compare_algorithms）
 // repeat：每種重複跑幾次再算平均時間，只跑一次太快，時間會是 0 或忽大忽小
-// 回傳每種演算法一筆：{name, path, distance 實際距離, cost 花費, visited, checked, ms 平均毫秒, steps 搜尋過程}
+// 回傳每種演算法一筆（順序和 ALGORITHMS 一樣）：{name, byRound, path, distance 實際距離, cost 花費, visited, checked, ms 平均毫秒, steps 搜尋過程}
 function compareAlgorithms(graph, start, end, via, useSlope, repeat) {
   repeat = repeat || 200;
-  return ALGORITHMS.map(function (pair) {
+  return ALGORITHMS.map(function (algorithm) {
     var counter = {}, answer;
     var begin = performance.now();
-    for (var i = 0; i < repeat; i++) {
-      answer = via === null ? pair[1](graph, start, end, useSlope, counter)
-                            : routeVia(graph, start, via, end, useSlope, pair[1], counter);
-    }
+    for (var i = 0; i < repeat; i++) answer = routeVia(graph, start, via, end, useSlope, algorithm.run, counter);
     var ms = (performance.now() - begin) / repeat;
     return {
-      name: pair[0], path: answer[0], distance: routeSummary(graph, answer[0])[0], cost: answer[1],
+      name: algorithm.name, byRound: algorithm.byRound, path: answer[0], distance: routeSummary(graph, answer[0])[0], cost: answer[1],
       visited: counter.visited, checked: counter.checked, ms: ms, steps: counter.steps
     };
   });
@@ -433,7 +437,7 @@ function buildStops(graph, path) {
   var walked = 0;
   var lastStopIndex = 0;   // 上一站在 path 裡的位置
   for (var i = 0; i < path.length - 1; i++) {
-    walked = walked + graph.edgeLookup[path[i] + "|" + path[i + 1]].distance;
+    walked = walked + distanceBetween(graph, path[i], path[i + 1]);
     var next = path[i + 1];
     if (graph.places[next].type !== "junction") {
       var turn = null;
@@ -479,13 +483,7 @@ function turnText(x1, y1, x2, y2, x3, y3) {
   return turn > 0 ? "右轉" : "左轉";
 }
 
-// 在 Node.js 裡執行時，把函式匯出給比對程式用；在瀏覽器裡沒有 module，會直接跳過
+// 在 Node.js 裡執行時，把比對測試（tests/test_web_pathfinder.py）用到的東西匯出；在瀏覽器裡沒有 module，會直接跳過
 if (typeof module !== "undefined") {
-  module.exports = {
-    buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
-    stepCost: stepCost, buildStops: buildStops, suggest: suggest, routeVia: routeVia,
-    routeSummary: routeSummary, walkMinutes: walkMinutes, stairsCount: stairsCount,
-    compareAlgorithms: compareAlgorithms,
-    findPlace: findPlace, planRoute: planRoute, directionText: directionText
-  };
+  module.exports = { buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord };
 }
