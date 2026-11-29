@@ -23,9 +23,10 @@ function setupSearchBox(input, onEnter) {
   var selected = 0;
 
   // 依照輸入框的字重新產生推薦清單，預設選第一筆（最像的）
+  // 輸入框是空的就不預選（selected = -1），按 Enter 才能維持空白，例如把途經點清掉
   function update() {
     suggestions = suggest(graph, input.value);
-    selected = 0;
+    selected = input.value.trim() === "" ? -1 : 0;
     list.innerHTML = "";
     suggestions.forEach(function (id, index) {
       var li = document.createElement("li");
@@ -49,6 +50,7 @@ function setupSearchBox(input, onEnter) {
     for (var i = 0; i < list.children.length; i++) {
       list.children[i].setAttribute("aria-selected", i === selected ? "true" : "false");
     }
+    if (selected < 0) return input.removeAttribute("aria-activedescendant");
     input.setAttribute("aria-activedescendant", input.id + "-opt-" + selected);
     list.children[selected].scrollIntoView({ block: "nearest" });
   }
@@ -62,7 +64,7 @@ function setupSearchBox(input, onEnter) {
 
   // 把選到的地點填進輸入框，收起清單，然後做下一步
   function choose() {
-    if (!list.hidden && suggestions.length > 0) input.value = graph.places[suggestions[selected]].name;
+    if (!list.hidden && selected >= 0) input.value = graph.places[suggestions[selected]].name;
     hide();
     onEnter();
   }
