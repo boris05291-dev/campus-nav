@@ -95,7 +95,9 @@ campus-nav/
 └── docs/                網頁版（JavaScript）：找路線、最省力路線、三種演算法比較動畫，沒網路也能直接打開
     ├── index.html、app.js 畫面
     ├── pathfinder.js    三種演算法和坡度，和 Python 版結果相同
+    ├── map.js           畫校園地圖（主頁和簡報共用）
     ├── animate.js       搜尋過程動畫（主頁和簡報共用）
+    ├── slides/          期末報告的互動簡報（12 頁，→ ← 換頁）
     └── map_data.js      地圖資料（由 tools/copy_map_data.py 產生，改資料後要執行一次）
 ```
 
