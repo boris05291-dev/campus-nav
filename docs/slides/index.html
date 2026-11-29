@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>簡報｜校園最短路徑導航</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* 簡報：固定 1280×720 的舞台，slides.js 依視窗大小整體縮放，投影機解析度不同也不會跑版
+       顏色沿用網頁主頁的「校園路牌」：深綠路牌、淺綠地圖紙 */
+    :root {
+      --sign: #1E4634; --sign-2: #2B5C45; --paper: #E8EDDF; --ink: #1C2A22; --muted: #56685C; --soft: #cfe0d3;
+      --red: #E53935; --blue: #1E63C8; --orange: #F29D0E; --route: #D7262B; --easy: #00897B;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+    body { font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--ink); }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 10px 18px; font-size: 20px; font-weight: 700; }
+    :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+    #deck { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; }
+    .slide { position: absolute; inset: 0; padding: 48px 64px; background: var(--paper); overflow: hidden;
+             visibility: hidden; opacity: 0; transition: opacity .35s, visibility .35s; }
+    .slide.active { visibility: visible; opacity: 1; }
+    .slide.dark { background: var(--sign); color: #fff; }
+
+    h1 { margin: 0; font-size: 72px; font-weight: 900; line-height: 1.15; letter-spacing: .02em; }
+    h2 { margin: 0 0 24px; font-size: 44px; font-weight: 900; color: var(--sign); line-height: 1.25; }
+    .dark h2 { color: #fff; }
+    .kicker { margin: 0 0 6px; font-size: 20px; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
+    .dark .kicker { color: #9fbcaa; }
+    p, li { font-size: 24px; line-height: 1.6; }
+    ul, ol { margin: 0; padding-left: 1.2em; }
+    li { margin-bottom: 8px; }
+    b.hl { color: var(--route); }
+    .small { font-size: 18px; color: var(--muted); }
+
+    /* 地圖：左邊地圖、右邊說明 */
+    .split { display: grid; grid-template-columns: 790px 1fr; gap: 28px; height: 100%; }
+    .map-wrap { position: relative; background: #F4F6EF; border-radius: 16px; overflow: hidden; align-self: start; }
+    .map-wrap svg { display: block; width: 100%; height: auto; }
+    .place text { font-size: 16px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3.5px; }
+    .place { cursor: pointer; }
+    /* 動畫說明放在地圖下面，不擋住地圖上的名稱（flex 的 order 讓它排在 svg 後面） */
+    .map-wrap { display: flex; flex-direction: column; }
+    .status { order: 1; margin: 0 10px 10px; padding: 4px 12px; background: #fff; border: 2px solid;
+              border-radius: 8px; font-size: 18px; font-weight: 700; line-height: 1.5; white-space: pre-line; }
+    .status:empty { display: none; }
+    .side h2 { font-size: 38px; }
+    .side p, .side li { font-size: 21px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .controls button { background: var(--sign); color: #fff; }
+    .controls button.alt { background: #fff; color: var(--sign); box-shadow: inset 0 0 0 2px var(--sign); }
+    .pair { margin-top: 14px; padding: 10px 14px; background: #fff; border-radius: 10px; font-size: 19px; }
+
+    /* 第 1 頁 */
+    .cover { display: grid; grid-template-columns: 1fr 560px; gap: 30px; align-items: center; height: 100%; }
+    .cover .map-wrap { background: #2B5C45; align-self: center; }
+    .cover .sub { font-size: 26px; color: var(--soft); margin: 18px 0 40px; }
+    .members { font-size: 24px; line-height: 1.8; }
+    .draw { animation: draw 2.4s ease-in-out .3s forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    /* 第 2 頁：大數字 */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 30px; }
+    .stat { background: #fff; border-radius: 18px; padding: 28px 30px; }
+    .stat b { display: block; font-size: 76px; font-weight: 900; color: var(--sign); line-height: 1.1; }
+    .stat span { font-size: 22px; color: var(--muted); }
+    .questions { margin-top: 36px; display: flex; gap: 18px; }
+    .questions span { background: var(--sign); color: #fff; border-radius: 999px; padding: 10px 26px; font-size: 26px; font-weight: 700; }
+
+    /* 第 3 頁：資訊框 */
+    .info { margin-top: 16px; padding: 16px 18px; background: #fff; border-radius: 12px; min-height: 150px; font-size: 20px; line-height: 1.6; }
+    .info b { color: var(--sign); }
+
+    /* 第 5 頁：兩張地圖並排 */
+    .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 4px; }
+    .duo h3 { margin: 0 0 6px; font-size: 26px; }
+
+    /* 第 7 頁：長條圖，換到這一頁時從 0 長出來 */
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; margin-top: 6px; }
+    .chart h3 { margin: 0 0 10px; font-size: 24px; }
+    .row { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 20px; }
+    .bar { display: flex; align-items: center; gap: 10px; }
+    .bar i { display: block; height: 34px; width: 0; border-radius: 6px; transition: width 1.2s cubic-bezier(.2, .8, .2, 1); }
+    .slide.active .bar i { width: var(--w); }
+    .bar em { font-style: normal; font-weight: 700; white-space: nowrap; }
+    .takeaways { margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card { background: #fff; border-radius: 14px; padding: 18px 22px; }
+    .card h3 { margin: 0 0 6px; font-size: 22px; color: var(--sign); }
+    .card p { margin: 0; font-size: 19px; line-height: 1.55; }
+    .dark .card { background: var(--sign-2); }
+    .dark .card h3 { color: #fff; }
+    .dark .card p { color: var(--soft); }
+
+    /* 第 8 頁 */
+    .toggle button { background: #fff; color: var(--sign); box-shadow: inset 0 0 0 2px var(--sign); }
+    .toggle button[aria-pressed="true"] { background: var(--sign); color: #fff; }
+    .numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .numbers div { background: #fff; border-radius: 12px; padding: 10px 14px; }
+    .numbers b { display: block; font-size: 38px; font-weight: 900; line-height: 1.15; }
+    .numbers span { font-size: 17px; color: var(--muted); }
+    .formula { margin-top: 16px; padding: 12px 16px; background: var(--sign); color: #fff; border-radius: 12px; font-size: 19px; line-height: 1.6; }
+
+    /* 第 9、10 頁：卡片格子 */
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid2 .card { padding: 24px 28px; }
+    .grid2 .card h3 { font-size: 28px; margin-bottom: 10px; }
+    .grid2 .card li, .grid2 .card p { font-size: 21px; }
+    .big { font-size: 64px; font-weight: 900; color: var(--route); line-height: 1; }
+
+    /* 第 11、12 頁 */
+    .demo-steps li { font-size: 28px; margin-bottom: 14px; }
+    .url { font-size: 30px; font-weight: 700; color: #fff; word-break: break-all; }
+    .qr { width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 10px; }
+
+    /* 下方進度條、頁碼、右上角計時器（給自己看時間，按 T 重新計時） */
+    #progress { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--orange); transition: width .35s; z-index: 5; }
+    #page { position: absolute; right: 22px; bottom: 14px; font-size: 16px; color: var(--muted); z-index: 5; }
+    #clock { position: absolute; right: 22px; top: 14px; font-size: 16px; color: var(--muted); z-index: 5; font-variant-numeric: tabular-nums; }
+    .on-dark #page, .on-dark #clock { color: #9fbcaa; }
+  </style>
+</head>
+<body>
+<div id="deck">
+
+  <!-- 1 封面 -->
+  <section class="slide dark" data-id="cover">
+    <div class="cover">
+      <div>
+        <p class="kicker">大一程式設計期末專題</p>
+        <h1>校園最短<br>路徑導航</h1>
+        <p class="sub">實踐大學高雄校區：找最短、也找最省力的路</p>
+        <div class="members">A115510310 張栢睿<br>A115510326 余朋軒</div>
+      </div>
+      <div class="map-wrap" id="cover-map"></div>
+    </div>
+  </section>
+
+  <!-- 2 問題 -->
+  <section class="slide" data-id="problem">
+    <p class="kicker">為什麼做這個</p>
+    <h2>學校蓋在山坡上，新生常常不知道怎麼走</h2>
+    <div class="stats">
+      <div class="stat"><b>74 m</b><span>校園最高和最低處的高低差<br>（北側出入口 82 m → 圖書館 156 m）</span></div>
+      <div class="stat"><b>33</b><span>個可以選的地點<br>建築、設施、出入口分散在山坡上</span></div>
+      <div class="stat"><b>3 種</b><span>演算法：Dijkstra、A*、Bellman-Ford<br>比較誰做的事最少</span></div>
+    </div>
+    <div class="questions"><span>怎麼走？</span><span>要走多久？</span><span>要爬多少坡？</span></div>
+  </section>
+
+  <!-- 3 圖 -->
+  <section class="slide" data-id="graph">
+    <div class="split">
+      <div class="map-wrap" id="graph-map"></div>
+      <div class="side">
+        <p class="kicker">第一步</p>
+        <h2>把校園變成「圖」</h2>
+        <ul>
+          <li><b>點</b>：地點和路口，共 <b>110</b> 個</li>
+          <li><b>邊</b>：道路，共 <b>130</b> 條，雙向</li>
+          <li><b>權重</b>：道路長度（公尺）</li>
+          <li>用<b>鄰接表</b>存：每個點連到誰、多遠</li>
+        </ul>
+        <div class="info" id="graph-info">滑鼠移到<b>道路</b>上看距離；點一個<b>點</b>看它的鄰接表。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Dijkstra -->
+  <section class="slide" data-id="dijkstra">
+    <div class="split">
+      <div class="map-wrap" id="dijkstra-map"><p class="status"></p></div>
+      <div class="side">
+        <p class="kicker">主要演算法</p>
+        <h2>Dijkstra</h2>
+        <ol>
+          <li>起點距離 0，放進優先佇列（heapq）</li>
+          <li>拿出<b>目前離起點最近</b>的點，它的距離就確定了</li>
+          <li>檢查它的鄰居，經過它比較近就更新</li>
+          <li>拿到終點就停</li>
+        </ol>
+        <div class="controls">
+          <button id="dijkstra-next">下一步</button>
+          <button id="dijkstra-auto" class="alt">▶ 自動播放</button>
+          <button id="dijkstra-reset" class="alt">重來</button>
+        </div>
+        <div class="pair" id="dijkstra-pair"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 A* vs Dijkstra -->
+  <section class="slide" data-id="astar">
+    <p class="kicker">同一段路，同時開始</p>
+    <h2 style="margin-bottom:12px">A*：多參考「離終點的直線距離」，優先往終點找</h2>
+    <div class="duo">
+      <div><h3 style="color:var(--red)">Dijkstra</h3><div class="map-wrap" id="astar-map-d"><p class="status"></p></div></div>
+      <div><h3 style="color:var(--blue)">A*</h3><div class="map-wrap" id="astar-map-a"><p class="status"></p></div></div>
+    </div>
+    <div class="controls"><button id="astar-play">▶ 再播一次</button></div>
+  </section>
+
+  <!-- 6 Bellman-Ford -->
+  <section class="slide" data-id="bellman">
+    <div class="split">
+      <div class="map-wrap" id="bellman-map"><p class="status"></p></div>
+      <div class="side">
+        <p class="kicker">拿來比較的演算法</p>
+        <h2>Bellman-Ford</h2>
+        <ul>
+          <li>不用優先佇列</li>
+          <li>每一輪把<b>全部道路</b>都檢查一遍（地圖會整片閃一下）</li>
+          <li>某一輪沒有點再變近，就找到答案</li>
+          <li>課本說它能處理負的距離，但校園道路是雙向的，有負的就會越走越「近」，所以用不到</li>
+        </ul>
+        <div class="controls"><button id="bellman-play">▶ 再播一次</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 比較結果（數字來自 README 第七章：Python 版，33 個地點兩兩配對共 1056 組，每種跑 20 次取平均） -->
+  <section class="slide" data-id="compare">
+    <p class="kicker">1056 組起點和終點的平均</p>
+    <h2>三種演算法找到的路線都一樣短，但做的事差很多</h2>
+    <div class="charts">
+      <div class="chart">
+        <h3>檢查道路次數</h3>
+        <div class="row"><span style="color:var(--red)">Dijkstra</span><span class="bar"><i style="--w:calc(78.4 / 1878.4 * 270px);background:var(--red)"></i><em>78.4 次</em></span></div>
+        <div class="row"><span style="color:var(--blue)">A*</span><span class="bar"><i style="--w:calc(46.7 / 1878.4 * 270px);background:var(--blue)"></i><em>46.7 次</em></span></div>
+        <div class="row"><span style="color:var(--orange)">Bellman-Ford</span><span class="bar"><i style="--w:270px;background:var(--orange)"></i><em>1878.4 次</em></span></div>
+      </div>
+      <div class="chart">
+        <h3>平均每次時間</h3>
+        <div class="row"><span style="color:var(--red)">Dijkstra</span><span class="bar"><i style="--w:calc(0.041 / 0.391 * 270px);background:var(--red)"></i><em>0.041 毫秒</em></span></div>
+        <div class="row"><span style="color:var(--blue)">A*</span><span class="bar"><i style="--w:calc(0.051 / 0.391 * 270px);background:var(--blue)"></i><em>0.051 毫秒</em></span></div>
+        <div class="row"><span style="color:var(--orange)">Bellman-Ford</span><span class="bar"><i style="--w:270px;background:var(--orange)"></i><em>0.391 毫秒</em></span></div>
+      </div>
+    </div>
+    <div class="takeaways">
+      <div class="card"><h3>A* 做的事最少</h3><p>檢查的道路只有 Dijkstra 的六成，因為它優先往終點方向找。</p></div>
+      <div class="card"><h3>但 A* 沒有比較快</h3><p>每一步都要用經緯度算直線距離（三角函數）。地圖只有 110 個點，省下的工作抵不過多算的時間。</p></div>
+      <div class="card"><h3>所以主要用 Dijkstra</h3><p>寫法簡單、這張地圖上最快；校園沒有負的距離，不需要 Bellman-Ford。</p></div>
+    </div>
+  </section>
+
+  <!-- 8 坡度 -->
+  <section class="slide" data-id="slope">
+    <div class="split">
+      <div class="map-wrap" id="slope-map"></div>
+      <div class="side">
+        <p class="kicker">依老師建議加入坡度</p>
+        <h2>最省力路線</h2>
+        <div class="controls toggle">
+          <button id="slope-short" aria-pressed="true">最短路線</button>
+          <button id="slope-easy" aria-pressed="false">最省力路線</button>
+        </div>
+        <p class="small" style="margin:10px 0 0">F 教學大樓 → L 無人機足球</p>
+        <div class="numbers">
+          <div><b id="slope-distance"></b><span>公尺</span></div>
+          <div><b id="slope-up"></b><span>公尺要往上爬</span></div>
+        </div>
+        <div class="formula">權重從「距離」換成「花費」：<br>上坡花費 = 距離 + 爬升高度 × <b>8</b> × 陡度加成<br><span style="color:var(--soft)">8 倍來自登山的奈史密斯規則</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 資料與測試 -->
+  <section class="slide" data-id="data">
+    <p class="kicker">怎麼確定程式是對的</p>
+    <h2>資料自己做，再用測試把關</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>地圖資料</h3>
+        <ul>
+          <li>道路疊上 <b>OpenStreetMap</b> 比對，整個路網重建</li>
+          <li>距離用經緯度沿著道路折線計算</li>
+          <li>海拔查 <b>Open-Meteo</b> 地形資料（90 公尺一格），再和周圍平均讓坡度平順</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>自動測試</h3>
+        <p><span class="big">77</span> 個 unittest，全部通過</p>
+        <ul>
+          <li>三種演算法在 1056 組起終點的答案都一樣</li>
+          <li>檢查地圖資料：距離和畫的線合不合、每個點都走得到</li>
+          <li>網頁版（JavaScript）和 Python 版跑 6336 次，結果完全相同</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 老師建議 -->
+  <section class="slide" data-id="feedback">
+    <p class="kicker">期中之後</p>
+    <h2>依老師建議的改善</h2>
+    <div class="grid2">
+      <div class="card"><h3>1. 修路徑圖</h3><p>依照 OpenStreetMap 重建路網，拿掉穿過湖面、空地的路，補上 C 大樓周圍的環狀路。</p></div>
+      <div class="card"><h3>2. 加入坡度</h3><p>110 個點都加上海拔；新增「最省力路線」，結果顯示上下坡和每段坡度。</p></div>
+      <div class="card"><h3>3. 三種演算法的差距</h3><p>新增 A*、Bellman-Ford、比較按鈕和搜尋過程動畫，整理出比較表。</p></div>
+      <div class="card"><h3>4. 字體不清楚</h3><p>字放大到 13～20 點、修正 Windows 縮放模糊、地圖名稱加白底。</p></div>
+    </div>
+  </section>
+
+  <!-- 11 Demo -->
+  <section class="slide dark" data-id="demo">
+    <p class="kicker">現場展示</p>
+    <h2>Python 版程式</h2>
+    <ol class="demo-steps">
+      <li>輸入「圖書」→ 自動推薦地點</li>
+      <li>點地圖選 F 教學大樓 → L 無人機足球，看導航步驟</li>
+      <li>勾「最省力路線」，看路線怎麼繞開上坡</li>
+      <li>按「比較三種演算法」，看三種動畫和長條圖</li>
+    </ol>
+    <p class="small" style="color:#9fbcaa;margin-top:30px">（電腦沒有 Python 時，改播錄好的操作影片）</p>
+  </section>
+
+  <!-- 12 結論 -->
+  <section class="slide dark" data-id="end">
+    <p class="kicker">結論</p>
+    <h2>學到的事與未來</h2>
+    <div class="takeaways" style="margin-top:0">
+      <div class="card"><h3>演算法</h3><p>同樣找最短路線，A* 做的事最少，但小地圖上 Dijkstra 最快：「做的事少」不等於「跑得快」。</p></div>
+      <div class="card"><h3>資料</h3><p>程式再正確，資料畫錯路線就錯；所以寫測試自動檢查資料。</p></div>
+      <div class="card"><h3>未來</h3><p>實地走一遍修正海拔；標出無障礙坡道；加入室內樓層和電梯。</p></div>
+    </div>
+    <div style="display:flex;gap:36px;align-items:center;margin-top:34px">
+      <img class="qr" src="qr.svg" alt="網頁版的 QR code" onerror="this.remove()">
+      <div>
+        <p style="margin:0;color:var(--soft)">手機打開網頁版，自己玩玩看：</p>
+        <p class="url">boris05291-dev.github.io/campus-nav</p>
+      </div>
+    </div>
+  </section>
+
+  <div id="progress"></div>
+  <div id="page"></div>
+  <div id="clock"></div>
+</div>
+
+<script src="../map_data.js"></script>
+<script src="../pathfinder.js"></script>
+<script src="../map.js"></script>
+<script src="../animate.js"></script>
+<script src="slides.js"></script>
+</body>
+</html>

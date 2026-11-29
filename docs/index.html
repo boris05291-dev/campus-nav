@@ -36,7 +36,11 @@
 
     /* ===== 地圖 + 路牌面板 ===== */
     .app { max-width: 1320px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; align-items: stretch; }
-    .map-box { background: #F4F6EF; border-radius: 14px 0 0 14px; overflow: hidden; display: flex; flex-direction: column; }
+    /* 地圖固定在畫面上（sticky）：右邊結果很長、往下捲時，還是看得到地圖上的動畫 */
+    .map-box { position: sticky; top: 12px; align-self: start; background: #F4F6EF; border-radius: 14px 0 0 14px; overflow: hidden; display: flex; flex-direction: column; }
+    /* 動畫說明：地圖左上角的白底方框，外框和字用演算法的顏色（app.js 的 showStatus 設定） */
+    #map-status { position: absolute; z-index: 2; top: 12px; left: 12px; margin: 0; padding: 6px 12px; max-width: calc(100% - 24px);
+      background: #fff; border: 2px solid; border-radius: 8px; font-weight: 700; font-size: .95rem; line-height: 1.5; white-space: pre-line; }
     .map-scroll { overflow-x: auto; flex: 1; }
     #map { display: block; width: 100%; min-width: 900px; height: auto; }
     .map-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 10px 16px 12px; font-size: .85rem; color: var(--muted); border-top: 1px solid #dfe5d6; }
@@ -70,6 +74,27 @@
     #go { background: #fff; color: var(--sign); font-weight: 900; letter-spacing: .1em; }
     #go:active { transform: translateY(1px); }
     #swap { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px var(--sign-2); }
+    #compare { grid-column: 1 / -1; background: var(--sign-2); color: #fff; font-weight: 700; }
+    .check { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; cursor: pointer; }
+    .check input { width: 20px; height: 20px; accent-color: var(--orange); margin: 0 2px; }
+
+    /* 結果區：模式標題、上下坡、比較的長條圖和播放按鈕 */
+    .mode { margin: 0 0 8px; font-weight: 900; font-size: 1.05rem; color: #FFD9A8; }
+    .climb { margin: 10px 0 0; color: #cfe0d3; font-size: .92rem; }
+    .chart-title { margin: 18px 0 6px; font-size: .95rem; font-weight: 700; }
+    .chart { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: .85rem; }
+    .chart-track { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .chart-track i { display: block; height: 14px; border-radius: 3px; flex: none; }
+    .chart-track em { font-style: normal; color: #cfe0d3; white-space: nowrap; }
+    .play { display: flex; flex-wrap: wrap; gap: 6px; }
+    .play button { font-size: .88rem; padding: 6px 10px; background: #fff; color: var(--c, var(--sign)); font-weight: 700; }
+    .algo { margin: 14px 0 0; font-size: .88rem; }
+    .algo dt { font-weight: 700; }
+    .algo dt::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); margin-right: 6px; }
+    .algo dd { margin: 0 0 6px 16px; color: #cfe0d3; }
+    .conclusion { font-size: .88rem; color: #cfe0d3; }
+    .conclusion p, .conclusion ul { margin: 0 0 8px; }
+    .conclusion ul { padding-left: 1.2em; }
 
     #result { margin-top: 22px; }
     .note { color: #cfe0d3; margin: 0; }
@@ -124,7 +149,7 @@
 
     @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
-      .map-box { border-radius: 14px 14px 0 0; }
+      .map-box { position: relative; top: 0; border-radius: 14px 14px 0 0; }
       .sign { border-radius: 0 0 14px 14px; }
       .map-foot .tip { margin-left: 0; width: 100%; }
       .about { grid-template-columns: 1fr; margin-top: 40px; }
@@ -134,12 +159,13 @@
 <body>
   <header class="masthead">
     <h1>校園最短路徑導航</h1>
-    <p>實踐大學高雄校區：選起點和終點，找出最短的走路路線</p>
+    <p>實踐大學高雄校區：選起點和終點，找出最短或最省力的走路路線</p>
   </header>
 
   <main>
     <div class="app">
       <div class="map-box">
+        <p id="map-status" aria-live="polite" hidden></p>
         <div class="map-scroll">
           <svg id="map" viewBox="360 40 1250 750" role="img" aria-label="實踐大學高雄校區地圖"></svg>
         </div>
@@ -179,9 +205,11 @@
           </div>
         </div>
         <p class="hint">點輸入框或打幾個字就會推薦地點，例如「j」、「圖書」、「學生 停車」。↑↓ 選擇，Enter 確定。</p>
+        <label class="check"><input type="checkbox" id="slope">最省力路線（避開上坡）</label>
         <div class="actions">
           <button id="go">開始導航</button>
           <button id="swap" aria-label="交換起點和終點" title="交換起點和終點">⇅ 交換</button>
+          <button id="compare">比較三種演算法</button>
         </div>
         <div id="result" aria-live="polite"></div>
       </div>
@@ -196,8 +224,8 @@
 
         <h3>怎麼把校園做成點和線</h3>
         <ul>
-          <li><b>點</b>：建築、設施、出入口各是一個點，道路交叉的地方再放「路口」點，一共 74 個點。</li>
-          <li><b>線</b>：兩個點之間有路可以直接走到，就連一條線，一共 86 條；每條線記錄實際距離（公尺），也就是「權重」。</li>
+          <li><b>點</b>：建築、設施、出入口各是一個點，道路交叉的地方再放「路口」點，一共 110 個點。</li>
+          <li><b>線</b>：兩個點之間有路可以直接走到，就連一條線，一共 130 條；每條線記錄實際距離（公尺），也就是「權重」。</li>
           <li>道路是雙向的。資料存在 <code>map_data.json</code>，程式讀進來後整理成「鄰接表」：每個點連到哪些點、各多遠。</li>
         </ul>
 
@@ -208,9 +236,18 @@
           <li>這個點的距離就確定了。檢查它的每個鄰居：「經過它」走到鄰居如果比原本知道的短，就更新距離，並記下鄰居是從這裡走過來的。</li>
           <li>重複第 2、3 步，直到終點確定；再從終點沿著記錄往回推，就是完整路線。</li>
         </ol>
-        <p>因為道路距離不會是負的，第一次被挑出來的點一定已經是最短距離。
-          網頁版的 JavaScript 照 Python 版一行一行改寫，74 × 74 組起點、終點的結果都和 Python 版一模一樣。
-          步行時間用每分鐘 70 公尺估算。</p>
+        <p>因為道路距離不會是負的，第一次被挑出來的點一定已經是最短距離。</p>
+
+        <h3>另外兩種演算法和最省力路線</h3>
+        <ul>
+          <li><b>A*</b>：和 Dijkstra 一樣，但排序時多加上「離終點的直線距離」，會優先往終點方向找。</li>
+          <li><b>Bellman-Ford</b>：不用優先佇列，每一輪把全部道路檢查一遍，直到沒有點再變近，工作量大很多。</li>
+          <li><b>最省力路線</b>：把每段路的權重從距離換成「花費」，上坡每爬 1 公尺當作多走約 8 公尺，所以會繞開陡坡。</li>
+        </ul>
+        <p>按「比較三種演算法」可以看三種演算法的搜尋過程動畫。
+          網頁版的 JavaScript 照 Python 版一行一行改寫，33 個地點兩兩配對共 1056 組，
+          最短和最省力兩種模式、三種演算法的路線和搜尋過程都和 Python 版一模一樣（有自動測試檢查）。
+          步行時間用每分鐘 70 公尺估算，上坡會多算時間。</p>
       </div>
     </section>
 
@@ -218,9 +255,10 @@
       <h2>原始碼</h2>
       <div class="about-body">
         <ul>
-          <li><a href="https://github.com/boris05291-dev/campus-nav/blob/main/core/pathfinder.py">core/pathfinder.py</a>：Python 版 Dijkstra 演算法</li>
+          <li><a href="https://github.com/boris05291-dev/campus-nav/blob/main/core/pathfinder.py">core/pathfinder.py</a>：Python 版三種演算法（Dijkstra、A*、Bellman-Ford）</li>
           <li><a href="https://github.com/boris05291-dev/campus-nav/blob/main/main.py">main.py</a>：Python 版程式入口（tkinter 視窗）</li>
           <li><a href="https://github.com/boris05291-dev/campus-nav">GitHub 上的完整專案</a></li>
+          <li><a href="slides/">期末報告簡報</a>：可以操作的演算法動畫（→ ← 換頁，F 全螢幕）</li>
         </ul>
       </div>
     </section>
@@ -229,7 +267,10 @@
   <div class="rule"><hr></div>
   <footer>張栢睿　學號 A115510310　程式設計（一）期末專題</footer>
 
+  <script src="map_data.js"></script>
   <script src="pathfinder.js"></script>
+  <script src="map.js"></script>
+  <script src="animate.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

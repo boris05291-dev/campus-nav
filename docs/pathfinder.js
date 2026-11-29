@@ -1,19 +1,40 @@
 // docs/pathfinder.js
 // 負責：網頁版的「計算」部分，照 Python 版 core/graph.py、core/pathfinder.py、core/route.py 改寫。
-// 這裡不碰畫面，所以也可以用 Node.js 直接執行，拿來和 Python 版比對結果。
+// 這裡不碰畫面，所以也可以用 Node.js 直接執行，拿來和 Python 版比對結果（tests/test_web_pathfinder.py）。
+// 三種演算法 dijkstra、aStar、bellmanFord(graph, start, end, useSlope, counter) 的用法和 Python 版一樣。
+
+// 坡度的係數，數字和 Python 的 config.py 一樣（改了 config.py 要一起改這裡；
+// tests/test_web_pathfinder.py 會比對最省力路線的花費，兩邊不一樣測試就會失敗）
+var SLOPE = {
+  CLIMB_FACTOR: 8,          // 上坡每爬 1 公尺，當作平地多走幾公尺
+  STEEP_EXTRA: 5,           // 坡度每多 1%，爬坡多花幾 %
+  STEEP_BONUS_MAX: 1.5,     // 陡度加成最多幾倍
+  DOWNHILL_FACTOR: 2,       // 緩下坡每下降 1 公尺，少算幾公尺
+  DOWNHILL_MAX: 0.1,        // 下坡最多少算幾成距離
+  STEEP_SLOPE: 8,           // 坡度達到幾 % 算陡
+  STAIRS_UP_FACTOR: 2,      // 上樓梯：1 公尺當作平地走幾公尺
+  STAIRS_DOWN_FACTOR: 1.5   // 下樓梯
+};
 
 // 讀進 JSON 資料，建立地點表和鄰接表（對應 Python 的 CampusGraph.load）
 function buildGraph(data) {
   var graph = {
-    places: {},      // 地點 id -> {name, type, x, y}
+    places: {},      // 地點 id -> {name, type, x, y, elevation, lat, lng}
+    order: [],       // 地點 id 照 JSON 的順序排；JS 物件會把 "6" 這種數字 id 排到最前面，所以另外記
     adjacency: {},   // 地點 id -> [[相鄰地點 id, 距離], ...]
     edges: [],       // 所有道路
     edgeLookup: {}   // "a|b" -> 道路，兩個方向都記
   };
 
-  // 第一步：登記所有地點，每個地點一開始沒有鄰居
+  // 第一步：登記所有地點，每個地點一開始沒有鄰居；沒填的海拔、經緯度存 null，代表「不知道」
   data.nodes.forEach(function (node) {
-    graph.places[node.id] = { name: node.name, type: node.type, x: node.x, y: node.y };
+    graph.places[node.id] = {
+      name: node.name, type: node.type, x: node.x, y: node.y,
+      elevation: node.elevation === undefined ? null : node.elevation,
+      lat: node.lat === undefined ? null : node.lat,
+      lng: node.lng === undefined ? null : node.lng
+    };
+    graph.order.push(node.id);
     graph.adjacency[node.id] = [];
   });
 
@@ -26,7 +47,7 @@ function buildGraph(data) {
     var path = e.path || [[graph.places[a].x, graph.places[a].y], [graph.places[b].x, graph.places[b].y]];
     graph.adjacency[a].push([b, d]);
     graph.adjacency[b].push([a, d]);
-    var edge = { from: a, to: b, distance: d, path: path };
+    var edge = { from: a, to: b, distance: d, path: path, stairs: e.stairs || false };
     graph.edges.push(edge);
     // 同兩點有好幾條路時只留最短的（和 Python 的 edge_lookup 一樣）
     [a + "|" + b, b + "|" + a].forEach(function (key) {
@@ -76,50 +97,176 @@ function heapPop(heap) {
   return top;
 }
 
-// 找出從 start 到 end 的最短路線，回傳 [路線, 總距離]（照 core/pathfinder.py 一行一行改寫）
-// 走不到時回傳 [[], Infinity]
-function dijkstra(graph, start, end) {
-  if (!(start in graph.adjacency)) throw new Error("找不到起點：" + start);
-  if (!(end in graph.adjacency)) throw new Error("找不到終點：" + end);
+// 從 a 走到 b 要爬升幾公尺：往上是正的、往下是負的；有一邊沒填海拔就當作平路（對應 climb）
+function climb(graph, a, b) {
+  var ha = graph.places[a].elevation, hb = graph.places[b].elevation;
+  if (ha === null || hb === null) return 0;
+  return hb - ha;
+}
 
-  var distances = {};   // 目前找到從起點到每個地點的最短距離
-  distances[start] = 0;
-  var previous = {};    // 最短路線上，每個地點是從哪裡走過來的
-  var visited = {};     // 已經確定最短距離的地點
-  var heap = [[0, start]];
+// a、b 之間的道路是不是樓梯；沒有直接相連的道路就回傳 false（對應 is_stairs）
+function isStairs(graph, a, b) {
+  var edge = graph.edgeLookup[a + "|" + b];
+  return edge ? edge.stairs : false;
+}
 
-  while (heap.length > 0) {
-    var item = heapPop(heap);
-    var currentDistance = item[0], current = item[1];
+// 走一段路（從 a 到 b，長度 distance）的「花費」，等於平地走幾公尺（對應 step_cost，規則說明見 core/graph.py）
+// useSlope 是 false：花費就是距離；true：上坡加花費、緩下坡減一點、陡下坡和平路不變、樓梯用固定倍數
+function stepCost(graph, a, b, distance, useSlope) {
+  if (!useSlope || distance === 0) return distance;
+  var up = climb(graph, a, b);
 
-    // 同一個地點可能被放進 heap 好幾次，只處理第一次
-    if (visited[current]) continue;
-    visited[current] = true;
-
-    // 終點已經確定，提早結束
-    if (current === end) break;
-
-    graph.adjacency[current].forEach(function (pair) {
-      var neighbor = pair[0], distance = pair[1];
-      if (visited[neighbor]) return;
-      var newDistance = currentDistance + distance;
-      if (!(neighbor in distances) || newDistance < distances[neighbor]) {
-        distances[neighbor] = newDistance;
-        previous[neighbor] = current;
-        heapPush(heap, [newDistance, neighbor]);
-      }
-    });
+  if (isStairs(graph, a, b)) {
+    return up >= 0 ? distance * SLOPE.STAIRS_UP_FACTOR : distance * SLOPE.STAIRS_DOWN_FACTOR;
   }
 
-  if (!(end in distances)) return [[], Infinity];
+  var percent = up / distance * 100;
 
-  // 從終點沿著 previous 往回走到起點，再反轉
+  if (up > 0) {
+    var steepBonus = Math.min(1 + percent * SLOPE.STEEP_EXTRA / 100, SLOPE.STEEP_BONUS_MAX);
+    return distance + up * SLOPE.CLIMB_FACTOR * steepBonus;
+  }
+
+  if (up < 0 && -percent < SLOPE.STEEP_SLOPE) {
+    var saved = Math.min(-up * SLOPE.DOWNHILL_FACTOR, distance * SLOPE.DOWNHILL_MAX);
+    return distance - saved;
+  }
+
+  return distance;
+}
+
+// 用經緯度算 a、b 的直線距離（haversine 公式），再打 0.81 折當 A* 的估計值（對應 straight_distance）
+// 打折的原因見 core/graph.py；沒有經緯度就回傳 0
+function straightDistance(graph, a, b) {
+  var pa = graph.places[a], pb = graph.places[b];
+  if (pa.lat === null || pb.lat === null) return 0;
+  var toRad = Math.PI / 180;   // 和 Python 的 math.radians 一樣：乘上 π/180
+  var lat1 = pa.lat * toRad, lat2 = pb.lat * toRad;
+  var dLat = lat2 - lat1;
+  var dLng = (pb.lng - pa.lng) * toRad;
+  var s1 = Math.sin(dLat / 2), s2 = Math.sin(dLng / 2);
+  var h = s1 * s1 + Math.cos(lat1) * Math.cos(lat2) * s2 * s2;
+  var safe = 0.9 * (1 - SLOPE.DOWNHILL_MAX);
+  return 2 * 6371000 * Math.asin(Math.sqrt(h)) * safe;
+}
+
+// 檢查起點和終點存不存在，打錯字時直接報錯（對應 check_places）
+function checkPlaces(graph, start, end) {
+  if (!(start in graph.adjacency)) throw new Error("找不到起點：" + start);
+  if (!(end in graph.adjacency)) throw new Error("找不到終點：" + end);
+}
+
+// 把 counter 歸零；沒有傳 counter 時用一個用完就丟的物件（對應 start_counter）
+// counter.visited：處理了幾個地點（Bellman-Ford 是幾輪）；counter.checked：檢查了幾次道路；
+// counter.steps：搜尋過程，畫動畫用，每一步是 [這一步處理的地點清單, 到這一步為止檢查了幾次道路]
+function startCounter(counter) {
+  counter = counter || {};
+  counter.visited = 0;
+  counter.checked = 0;
+  counter.steps = [];
+  return counter;
+}
+
+// 從終點沿著 previous 往回走到起點，再反轉；終點沒走到過就回傳 [[], Infinity]（對應 build_path）
+function buildPath(previous, distances, start, end) {
+  if (!(end in distances)) return [[], Infinity];
   var path = [end];
   while (path[path.length - 1] !== start) {
     path.push(previous[path[path.length - 1]]);
   }
   path.reverse();
   return [path, distances[end]];
+}
+
+// Dijkstra 和 A* 只差在 heap 怎麼排，所以共用這個函式（Python 版是分開寫的兩個函式，步驟完全一樣）
+// guess(地點) 回傳「估計離終點還有多遠」：Dijkstra 一律是 0，A* 用直線距離
+// Dijkstra 加上 0 不會改變數字，所以 heap 的排序和 Python 版一模一樣
+function heapSearch(graph, start, end, useSlope, counter, guess) {
+  checkPlaces(graph, start, end);
+  counter = startCounter(counter);
+
+  var distances = {};   // 目前找到從起點到每個地點的最小花費
+  distances[start] = 0;
+  var previous = {};    // 最短路線上，每個地點是從哪裡走過來的
+  var visited = {};     // 已經確定最短距離的地點
+  var heap = [[guess(start), start]];
+
+  while (heap.length > 0) {
+    var current = heapPop(heap)[1];
+
+    // 同一個地點可能被放進 heap 好幾次，只處理第一次
+    if (visited[current]) continue;
+    visited[current] = true;
+    counter.visited = counter.visited + 1;
+
+    // 終點已經確定，提早結束
+    if (current === end) {
+      counter.steps.push([[current], counter.checked]);
+      break;
+    }
+
+    graph.adjacency[current].forEach(function (pair) {
+      var neighbor = pair[0], distance = pair[1];
+      if (visited[neighbor]) return;
+      counter.checked = counter.checked + 1;
+      var newDistance = distances[current] + stepCost(graph, current, neighbor, distance, useSlope);
+      if (!(neighbor in distances) || newDistance < distances[neighbor]) {
+        distances[neighbor] = newDistance;
+        previous[neighbor] = current;
+        heapPush(heap, [newDistance + guess(neighbor), neighbor]);
+      }
+    });
+    counter.steps.push([[current], counter.checked]);
+  }
+
+  return buildPath(previous, distances, start, end);
+}
+
+// Dijkstra：每次處理目前離起點花費最小的地點，回傳 [路線, 總花費]；走不到回傳 [[], Infinity]
+function dijkstra(graph, start, end, useSlope, counter) {
+  return heapSearch(graph, start, end, useSlope, counter, function () { return 0; });
+}
+
+// A*：heap 用「已走花費 + 離終點的直線距離估計」排序，會優先往終點方向找
+function aStar(graph, start, end, useSlope, counter) {
+  return heapSearch(graph, start, end, useSlope, counter, function (place) {
+    return straightDistance(graph, place, end);
+  });
+}
+
+// Bellman-Ford：不用 heap，每一輪把全部道路檢查一次，某一輪什麼都沒變就結束（對應 bellman_ford）
+// counter.steps 每一步是一輪，記這一輪變近的地點
+function bellmanFord(graph, start, end, useSlope, counter) {
+  checkPlaces(graph, start, end);
+  counter = startCounter(counter);
+
+  var distances = {};
+  distances[start] = 0;
+  var previous = {};
+
+  for (var round = 0; round < graph.order.length - 1; round++) {
+    counter.visited = counter.visited + 1;   // 記錄跑了幾輪
+    var changedPlaces = [];                   // 這一輪變近的地點
+    // 照 JSON 的地點順序走（和 Python 的 dict 順序一樣），道路兩個方向都會檢查到
+    graph.order.forEach(function (current) {
+      if (!(current in distances)) return;    // 還沒走到的地點，不能從它出發
+      graph.adjacency[current].forEach(function (pair) {
+        var neighbor = pair[0], distance = pair[1];
+        counter.checked = counter.checked + 1;
+        var newDistance = distances[current] + stepCost(graph, current, neighbor, distance, useSlope);
+        if (!(neighbor in distances) || newDistance < distances[neighbor]) {
+          distances[neighbor] = newDistance;
+          previous[neighbor] = current;
+          if (changedPlaces.indexOf(neighbor) === -1) changedPlaces.push(neighbor);
+        }
+      });
+    });
+    // 最後一輪什麼都沒變也要記下來：它還是把全部道路檢查了一遍
+    counter.steps.push([changedPlaces, counter.checked]);
+    if (changedPlaces.length === 0) break;
+  }
+
+  return buildPath(previous, distances, start, end);
 }
 
 // 回傳「從 a 走到 b」的道路折線點；反方向走就把折線倒過來（對應 edge_points）
@@ -177,9 +324,18 @@ function findPlace(graph, text) {
   return ids.length === 1 ? ids[0] : null;
 }
 
-// 「start → via → end」：跑兩次 dijkstra 再接起來，任何一段走不到就回傳 [[], Infinity]（對應 route_via）
-function routeVia(graph, start, via, end) {
-  var a = dijkstra(graph, start, via), b = dijkstra(graph, via, end);
+// 「start → via → end」：跑兩次演算法再接起來，任何一段走不到就回傳 [[], Infinity]（對應 route_via）
+// algorithm 不填就用 dijkstra；有傳 counter 時，兩段的工作量和搜尋過程會接起來
+function routeVia(graph, start, via, end, useSlope, algorithm, counter) {
+  algorithm = algorithm || dijkstra;
+  var c1 = {}, c2 = {};
+  var a = algorithm(graph, start, via, useSlope, c1), b = algorithm(graph, via, end, useSlope, c2);
+  if (counter) {
+    counter.visited = c1.visited + c2.visited;
+    counter.checked = c1.checked + c2.checked;
+    // 第二段的「檢查了幾次道路」要加上第一段已經檢查的次數
+    counter.steps = c1.steps.concat(c2.steps.map(function (s) { return [s[0], s[1] + c1.checked]; }));
+  }
   if (a[0].length === 0 || b[0].length === 0) return [[], Infinity];
   // b 的第一個點就是 via，已經在 a 的最後面了，所以跳過
   return [a[0].concat(b[0].slice(1)), a[1] + b[1]];
@@ -187,16 +343,87 @@ function routeVia(graph, start, via, end) {
 
 // 檢查使用者的選擇，沒問題才找路線，回傳 [路線, 總距離, 錯誤訊息]（對應 plan_route）
 // start、end、via 是地點 id（找不到時是 null）；hasVia：途經點有沒有填字
-function planRoute(graph, start, end, hasVia, via) {
+// useSlope 是 true 時找最省力的路，這時「總距離」其實是花費，真正走幾公尺要用 routeSummary 算
+function planRoute(graph, start, end, hasVia, via, useSlope) {
   if (start === null) return [[], null, "找不到起點。請從推薦清單選一個地點。"];
   if (end === null) return [[], null, "找不到終點。請從推薦清單選一個地點。"];
   if (!hasVia) via = null;
   else if (via === null) return [[], null, "找不到途經點。請從推薦清單選一個地點，或把它清空。"];
   if (start === end && (via === null || via === start)) return [[], null, "起點和終點是同一個地方。"];
 
-  var answer = via === null ? dijkstra(graph, start, end) : routeVia(graph, start, via, end);
+  var answer = via === null ? dijkstra(graph, start, end, useSlope) : routeVia(graph, start, via, end, useSlope);
   if (answer[0].length === 0) return [[], null, "這兩個地點之間沒有道路可以走到。"];
   return [answer[0], answer[1], null];
+}
+
+// 兩個直接相連的地點之間的道路距離（對應 distance_between）
+function distanceBetween(graph, a, b) {
+  return graph.edgeLookup[a + "|" + b].distance;
+}
+
+// 整條路線的 [實際距離, 總共上坡幾公尺, 總共下坡幾公尺]（對應 route_summary）
+// 最省力模式下演算法回傳的是花費，所以實際距離要沿著路線另外加
+function routeSummary(graph, path) {
+  var distance = 0, up = 0, down = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    distance = distance + distanceBetween(graph, path[i], path[i + 1]);
+    var c = climb(graph, path[i], path[i + 1]);
+    if (c > 0) up = up + c;
+    else down = down - c;
+  }
+  return [distance, up, down];
+}
+
+// 步行時間（分鐘）：每段都依坡度換算成「等於平地走幾公尺」，加起來除以走路速度（對應 walk_minutes）
+var WALK_SPEED = 70;   // 每分鐘 70 公尺，和 config.py 一樣
+function walkMinutes(graph, path) {
+  var total = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    total = total + stepCost(graph, path[i], path[i + 1], distanceBetween(graph, path[i], path[i + 1]), true);
+  }
+  return total / WALK_SPEED;
+}
+
+// 路線上有幾段樓梯（對應 stairs_count）
+function stairsCount(graph, path) {
+  var count = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    if (isStairs(graph, path[i], path[i + 1])) count = count + 1;
+  }
+  return count;
+}
+
+// 把路線每一段道路的折線接成一條，畫路線用；下一段的第一個點和上一段最後一個點一樣，所以跳過
+function routePoints(graph, path) {
+  var points = [];
+  for (var i = 0; i < path.length - 1; i++) {
+    var segment = edgePoints(graph, path[i], path[i + 1]);
+    points = points.concat(i > 0 ? segment.slice(1) : segment);
+  }
+  return points;
+}
+
+// 三種演算法：名稱和函式，比較時照這個順序（和 Python 的 ALGORITHMS 一樣）
+var ALGORITHMS = [["Dijkstra", dijkstra], ["A*", aStar], ["Bellman-Ford", bellmanFord]];
+
+// 用三種演算法各找一次同一段路（start → via → end，via 可以是 null），比較它們的差別（對應 compare_algorithms）
+// repeat：每種重複跑幾次再算平均時間，只跑一次太快，時間會是 0 或忽大忽小
+// 回傳每種演算法一筆：{name, path, distance 實際距離, cost 花費, visited, checked, ms 平均毫秒, steps 搜尋過程}
+function compareAlgorithms(graph, start, end, via, useSlope, repeat) {
+  repeat = repeat || 200;
+  return ALGORITHMS.map(function (pair) {
+    var counter = {}, answer;
+    var begin = performance.now();
+    for (var i = 0; i < repeat; i++) {
+      answer = via === null ? pair[1](graph, start, end, useSlope, counter)
+                            : routeVia(graph, start, via, end, useSlope, pair[1], counter);
+    }
+    var ms = (performance.now() - begin) / repeat;
+    return {
+      name: pair[0], path: answer[0], distance: routeSummary(graph, answer[0])[0], cost: answer[1],
+      visited: counter.visited, checked: counter.checked, ms: ms, steps: counter.steps
+    };
+  });
 }
 
 // 把路線整理成導航步驟：跳過路口，路口那幾段的距離加到下一站（對應 build_stops）
@@ -255,7 +482,10 @@ function turnText(x1, y1, x2, y2, x3, y3) {
 // 在 Node.js 裡執行時，把函式匯出給比對程式用；在瀏覽器裡沒有 module，會直接跳過
 if (typeof module !== "undefined") {
   module.exports = {
-    buildGraph: buildGraph, dijkstra: dijkstra, buildStops: buildStops, suggest: suggest,
+    buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
+    stepCost: stepCost, buildStops: buildStops, suggest: suggest, routeVia: routeVia,
+    routeSummary: routeSummary, walkMinutes: walkMinutes, stairsCount: stairsCount,
+    compareAlgorithms: compareAlgorithms,
     findPlace: findPlace, planRoute: planRoute, directionText: directionText
   };
 }
