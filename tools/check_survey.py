@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402
 from core.graph import CampusGraph  # noqa: E402
-from fetch_elevation import SOURCE_NAMES, SOURCES_PATH, median, replace_heights, write_text_safely  # noqa: E402
+from fetch_elevation import SOURCE_NAMES, SOURCES_PATH, median, replace_heights, write_files_safely  # noqa: E402
 
 SURVEY_PATH = os.path.join(PROJECT_DIR, "data", "field_survey.csv")
 
@@ -151,9 +151,11 @@ def apply(survey):
     saved["說明"] = saved["說明"].split("（有 survey")[0] + \
         "（有 survey 欄位的地點是實地量測、修正漂移和歸零後的值，map_data.json 用它取代中位數；見 tools/check_survey.py）"
 
-    # 兩個檔案的新內容都準備好、檢查過了才寫；每個都先寫暫存檔再換掉，寫到一半當掉也不會壞掉
-    write_text_safely(config.MAP_DATA_PATH, new_text)
-    write_text_safely(SOURCES_PATH, json.dumps(saved, ensure_ascii=False, indent=1) + "\n")
+    # 兩個檔案的新內容都準備好、檢查過了才寫；一起換成新的，失敗就兩個都維持舊的（見 write_files_safely）
+    write_files_safely({
+        config.MAP_DATA_PATH: new_text,
+        SOURCES_PATH: json.dumps(saved, ensure_ascii=False, indent=1) + "\n",
+    })
 
 
 # 程式開始：讀量測表 → 漂移修正 → 歸零 → 印出各來源的誤差和坡度比較；有 --apply 才寫回

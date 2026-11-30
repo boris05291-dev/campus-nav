@@ -46,7 +46,7 @@ function makeSearchPlayer(graph, layer, showStatus) {
   function play(index, path, steps, onDone, manual) {
     stop();
     var name = ALGORITHMS[index].name, color = SEARCH_COLORS[index], byRound = ALGORITHMS[index].byRound;
-    var lit = {};        // 已經亮起來（處理過）的地點
+    var lit = Object.create(null);   // 已經亮起來（處理過）的地點（用地點 id 當鍵，不用 {}）
     var litCount = 0;
     // 分成幾層，後面的蓋在前面上面：閃一下的道路 → 找到的路線 → 處理過的地點 → 正在處理的外框 → 起終點
     var sweep = el("g", {}, layer);

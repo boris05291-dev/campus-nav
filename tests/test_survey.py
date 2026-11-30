@@ -163,3 +163,36 @@ class TestFetchElevation(unittest.TestCase):
             with self.subTest(heights=heights):
                 with self.assertRaises(ValueError):
                     check_heights(heights, 2, "srtm30")
+
+    # 一次寫兩個檔案時，第二個換不過去（例如被別的程式鎖住），第一個要改回原本的內容，暫存檔也要清掉
+    def test_write_files_all_or_nothing(self):
+        from tools import fetch_elevation
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        first, second = os.path.join(folder, "a.json"), os.path.join(folder, "b.json")
+        for path in [first, second]:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("舊的")
+        real_replace = os.replace
+        calls = []
+
+        # 第一次照常換，第二次假裝失敗
+        def flaky_replace(source, target):
+            calls.append(target)
+            if len(calls) == 2:
+                raise PermissionError("假裝檔案被鎖住")
+            real_replace(source, target)
+
+        with mock.patch.object(fetch_elevation.os, "replace", flaky_replace):
+            with self.assertRaises(PermissionError):
+                fetch_elevation.write_files_safely({first: "新的", second: "新的"})
+        for path in [first, second]:
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "舊的")
+        self.assertEqual(sorted(os.listdir(folder)), ["a.json", "b.json"])
+
+        # 沒有出錯時，兩個都換成新的
+        fetch_elevation.write_files_safely({first: "新的", second: "新的"})
+        for path in [first, second]:
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "新的")

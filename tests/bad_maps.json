@@ -1,5 +1,5 @@
 {
- "說明": "格式錯誤的小地圖。每一筆 [名稱, 地圖資料]，Python（tests/test_graph.py）和網頁版（tests/test_web_pathfinder.py）讀到都要報錯。NaN、無限大不能寫在 JSON 裡（網頁版的 JSON.parse 不接受），由 test_graph.py 另外測。",
+ "說明": "bad：格式錯誤的小地圖，每一筆 [名稱, 地圖資料]，Python（tests/test_graph.py）和網頁版（tests/test_web_pathfinder.py）讀到都要報錯。NaN、無限大不能寫在 JSON 裡（網頁版的 JSON.parse 不接受），由 test_graph.py 另外測。ok：正確的底稿。ok_strange_ids：id 是 __proto__、constructor、toString、hasOwnProperty 和含 | 的合法地圖，兩版都要讀得進來、找到一樣的路線（JavaScript 一般物件的內建名稱、用 | 接起來的道路鍵都曾經出錯）。",
  "ok": {
   "nodes": [
    {
@@ -794,6 +794,191 @@
      }
     ]
    }
+  ],
+  [
+   "nodes 裡有 null",
+   {
+    "nodes": [
+     null
+    ],
+    "edges": []
+   }
+  ],
+  [
+   "地點寫成陣列",
+   {
+    "nodes": [
+     [
+      "A",
+      "A 棟"
+     ]
+    ],
+    "edges": []
+   }
+  ],
+  [
+   "edges 裡有 null",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     null
+    ]
+   }
   ]
- ]
+ ],
+ "ok_strange_ids": {
+  "nodes": [
+   {
+    "id": "__proto__",
+    "name": "地點 0",
+    "type": "building",
+    "x": 0,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.4,
+    "elevation": 100
+   },
+   {
+    "id": "constructor",
+    "name": "地點 1",
+    "type": "building",
+    "x": 10,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.40100000000001,
+    "elevation": 101
+   },
+   {
+    "id": "toString",
+    "name": "地點 2",
+    "type": "building",
+    "x": 20,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.402,
+    "elevation": 102
+   },
+   {
+    "id": "a|b",
+    "name": "地點 3",
+    "type": "building",
+    "x": 30,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.403,
+    "elevation": 103
+   },
+   {
+    "id": "c",
+    "name": "地點 4",
+    "type": "building",
+    "x": 40,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.40400000000001,
+    "elevation": 104
+   },
+   {
+    "id": "a",
+    "name": "地點 5",
+    "type": "building",
+    "x": 50,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.405,
+    "elevation": 105
+   },
+   {
+    "id": "b|c",
+    "name": "地點 6",
+    "type": "building",
+    "x": 60,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.406,
+    "elevation": 106
+   },
+   {
+    "id": "hasOwnProperty",
+    "name": "地點 7",
+    "type": "building",
+    "x": 70,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.40700000000001,
+    "elevation": 107
+   }
+  ],
+  "edges": [
+   {
+    "from": "__proto__",
+    "to": "constructor",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "constructor",
+    "to": "toString",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "toString",
+    "to": "a|b",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "a|b",
+    "to": "c",
+    "distance_m": 110,
+    "stairs": true
+   },
+   {
+    "from": "c",
+    "to": "a",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "a",
+    "to": "b|c",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "b|c",
+    "to": "hasOwnProperty",
+    "distance_m": 110,
+    "stairs": false
+   },
+   {
+    "from": "__proto__",
+    "to": "hasOwnProperty",
+    "distance_m": 500,
+    "stairs": false
+   }
+  ]
+ }
 }

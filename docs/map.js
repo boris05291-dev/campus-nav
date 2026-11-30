@@ -119,7 +119,7 @@ var labelSpots = null;
 function drawPlaces(svg, graph, onPick) {
   var ids = Object.keys(graph.places).filter(function (id) { return graph.places[id].type !== "junction"; });
   var taken = [];   // 已經被圓點或名稱佔用的範圍
-  var groups = {};
+  var groups = Object.create(null);   // 用地點 id 當鍵，不用 {}，見 pathfinder.js buildGraph 的說明
 
   // 第一輪：畫圓點
   ids.forEach(function (id) {
@@ -130,7 +130,13 @@ function drawPlaces(svg, graph, onPick) {
     el("circle", { cx: p.x, cy: p.y, r: 6, fill: PLACE_COLORS[p.type] || PLACE_COLORS.facility, stroke: "#fff", "stroke-width": 2 }, g);
     if (onPick) {
       g.addEventListener("click", function () { onPick(id); });
-      g.addEventListener("keydown", function (event) { if (event.key === "Enter") onPick(id); });
+      // role="button" 的東西，鍵盤上 Enter 和空白鍵都要能按；空白鍵預設會捲動頁面，所以先擋掉
+      g.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onPick(id);
+        }
+      });
     }
     taken.push({ x: p.x - 6, y: p.y - 6, width: 12, height: 12 });
     groups[id] = g;
@@ -138,7 +144,7 @@ function drawPlaces(svg, graph, onPick) {
 
   // 第二輪：放名稱
   var firstMap = labelSpots === null;
-  if (firstMap) labelSpots = {};
+  if (firstMap) labelSpots = Object.create(null);
   ids.forEach(function (id) {
     var p = graph.places[id];
     var text = el("text", {}, groups[id]);

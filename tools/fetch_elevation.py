@@ -28,6 +28,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -68,13 +69,45 @@ def check_heights(heights, count, source):
     return heights
 
 
-# 寫檔的安全作法：先寫到同一個資料夾的暫存檔，寫完再一口氣換掉正式檔案（os.replace）
-# 寫到一半當掉（斷電、硬碟滿了）時，正式檔案還是舊的完整版本，不會只剩半個檔案
-def write_text_safely(path, text):
-    temp_path = path + ".tmp"
-    with open(temp_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    os.replace(temp_path, path)
+# 一次更新好幾個檔案（{路徑: 新內容}），要嘛全部換成新的，要嘛全部維持舊的，不會一個新一個舊
+# 1. 先把每個新內容寫到「同一個資料夾」的暫存檔（名字是隨機的，兩個工具同時跑也不會互相蓋掉）；
+#    這一步出錯（例如硬碟滿了），正式檔案都還沒動
+# 2. 記住每個正式檔案原本的內容，再一個一個用 os.replace 換掉（os.replace 是一口氣換掉，不會只剩半個檔案）
+# 3. 換到一半失敗（例如第二個檔案被別的程式鎖住），就把已經換掉的檔案改回原本的內容，再把錯誤丟出去
+def write_files_safely(files):
+    temps = {}
+    try:
+        for path, text in files.items():
+            handle, temp_path = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)),
+                                                 prefix=os.path.basename(path) + ".", suffix=".tmp")
+            temps[path] = temp_path
+            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        backups = {}
+        for path in files:
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    backups[path] = f.read()
+        replaced = []
+        try:
+            for path in files:
+                os.replace(temps[path], path)
+                # 換成功才從清單拿掉；換失敗時暫存檔還在清單裡，最後的 finally 才會把它刪掉
+                del temps[path]
+                replaced.append(path)
+        except BaseException:
+            for path in replaced:
+                if path in backups:
+                    with open(path, "wb") as f:
+                        f.write(backups[path])
+                else:
+                    os.remove(path)
+            raise
+    finally:
+        # 沒用到的暫存檔（出錯時留下的）刪掉
+        for temp_path in temps.values():
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
 
 # 查一批經緯度的海拔，回傳和 points 一樣長的清單（筆數不對、或有不正常的數字就報錯）
@@ -192,9 +225,10 @@ def main():
     for node in check["nodes"]:
         if node["elevation"] != heights[node["id"]]:
             raise ValueError("海拔沒有換成功：" + node["id"])
+    files = {config.MAP_DATA_PATH: new_text}
     if "--offline" not in sys.argv:
-        write_text_safely(SOURCES_PATH, json.dumps(saved, ensure_ascii=False, indent=1) + "\n")
-    write_text_safely(config.MAP_DATA_PATH, new_text)
+        files[SOURCES_PATH] = json.dumps(saved, ensure_ascii=False, indent=1) + "\n"
+    write_files_safely(files)
     print(f"三個來源的差距：平均 {mean_spread:.1f} 公尺，最大 {max_spread:.1f} 公尺")
     print("已寫回 data/map_data.json，記得執行 python tools/copy_map_data.py")
 

@@ -121,7 +121,7 @@ campus-nav/
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
-├── tests/               unittest 測試（共 110 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
+├── tests/               unittest 測試（共 112 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -178,12 +178,12 @@ main.py 讀 map_data.json → CampusGraph 建好鄰接表 → 開視窗
 
 **讀檔時會先檢查資料**（`core/graph.py`，網頁版的 `buildGraph` 也一樣），有錯就跳出中文說明，不會算出奇怪的路線：
 
-- 地點 id 不能重複；`name` 要是文字；`type` 只能是上表的四種；`floors` 要是 `{"1F": ["單位", ...]}` 的格式（寫成 `null` 會讓搜尋時才當掉，所以讀檔就擋）；`x`、`y` 要是數字；海拔、經緯度可以不填，有填就要是合理範圍的數字（緯度 −90～90、經度 −180～180）
+- `nodes`、`edges` 裡每一筆都要是 `{ }`（寫成 `null` 會告訴你是第幾筆錯了）；地點 id 不能重複，但 `__proto__`、`constructor`、含 `|` 這些特別的名字也可以用（網頁版用沒有原型的物件 `Object.create(null)` 存地點、用兩層的 `edgeLookup[a][b]` 存道路，不會和 JavaScript 內建的名稱或分隔符號撞在一起）；`name` 要是文字；`type` 只能是上表的四種；`floors` 要是 `{"1F": ["單位", ...]}` 的格式（寫成 `null` 會讓搜尋時才當掉，所以讀檔就擋）；`x`、`y` 要是數字；海拔、經緯度可以不填，有填就要是合理範圍的數字（緯度 −90～90、經度 −180～180）
 - 道路距離要是**大於 0** 的一般數字，NaN、無限大、字串都不行（Python 讀 JSON 時會把 `NaN` 讀成數字，跟誰比大小都是「否」，Dijkstra 就可能找錯路）。0 公尺也不行：兩個經緯度不同的地點之間如果有 0 公尺的路，A\* 估計的直線距離就比真正的花費大，A\* 會找錯路（例如 Dijkstra 找到花費 0 的路，A\* 卻回傳花費 10 的路）；真的在同一個位置，就合併成一個地點
 - `path` 至少要有兩個 `[x, y]` 點；`stairs` 只能寫 `true` 或 `false`
 - **同兩個地點之間只能有一條路**：程式用「兩個地點」查道路的長度、折線、是不是樓梯，如果有兩條，演算法走的那條和查到的那條可能不一樣（例如一條是樓梯、一條是坡道）。真的有兩條路時，在其中一條的中間加一個路口就可以
 - A\* 算直線距離時，兩個地點的緯度、經度四個數字都要有，少一個就當作不知道（估計值用 0，答案還是對的）
-- 兩邊的規則一樣：`tests/bad_maps.json` 放了 23 張各有一個錯誤的小地圖，`test_graph.py` 讓 Python 版讀、`test_web_pathfinder.py` 讓網頁版讀，每一張兩邊都要報出中文錯誤
+- 兩邊的規則一樣：`tests/bad_maps.json` 放了 26 張各有一個錯誤的小地圖，和一張 id 很特別的正確地圖（兩版找到的路線要一樣），`test_graph.py` 讓 Python 版讀、`test_web_pathfinder.py` 讓網頁版讀，每一張兩邊都要報出中文錯誤
 
 **樓層資料的來源**：C、D、F、I、J、K 棟和 6 體育館的樓層單位，是照「實踐大學高雄校區 行政地圖」抄的，名稱保留地圖上的簡稱（例如「生輔」、「教發」）。D 棟的樓層和 C 棟差一層（D 棟 2F 等於 C 棟 3F），所以寫成「2F（同 C 棟 3F）」。
 
@@ -586,7 +586,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **110 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **112 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -647,6 +647,11 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | 量測表接受 `nan`、`09:99` | `check_survey.py` 檢查海拔是正常數字、時間是合理的 HH:MM |
 | 海拔 API 少回傳一筆時，後面的地點會錯位 | `fetch_elevation.py` 檢查每批回傳的筆數和數值 |
 | 工具寫檔寫到一半當掉，兩個資料檔可能一新一舊 | 兩個檔案都先算好、檢查完才寫，而且先寫暫存檔再換掉正式檔案（`os.replace`） |
+| 網頁版把合法的 id `__proto__` 誤判成重複；id 含 `|` 時道路的鍵可能撞在一起 | 實際重現。網頁版用 `Object.create(null)` 存地點、兩層的 `edgeLookup[a][b]` 存道路；新增一張 id 是 `__proto__`、`constructor`、`a|b` 的地圖，比對兩版每一組的路線都一樣 |
+| 兩個資料檔分開替換，第二個失敗時會一新一舊 | 新增 `write_files_safely`：新內容先寫到隨機名稱的暫存檔，換到一半失敗就把已經換掉的改回原本的內容（有測試故意讓第二個失敗） |
+| `nodes` 裡有 `null` 時只出現英文的型別錯誤 | 每一筆先檢查是不是 `{ }`，錯誤訊息會說第幾筆 |
+| 地圖上的地點只能用 Enter 選 | 空白鍵也可以（`role="button"` 的慣例） |
+| 交接文件還寫著「剩下四件事」 | `docs/agents/第二次修改交接.md` 最上面標明是歷史紀錄、四件事都已完成和各自的 commit |
 | 小螢幕時地圖寬度可能變成 0 或負的 | 加上最小寬度、高度（`config.py` 的 `MAP_MIN_WIDTH`、`MAP_MIN_HEIGHT`） |
 
 審查裡也有一些我們決定不改的：Bellman-Ford 負環偵測（讀檔時已經擋掉負的距離，不會有負環）、`build_path`／`build_stops`／`pareto_summary` 的空清單保護（呼叫的地方都先檢查過了）、方向箭頭用兩站的直線方向（箭頭是「下一站在哪個方向」，轉彎另外照道路折線判斷）、JavaScript 改用 `Map`（地點 id 都是自己的資料，不會出現 `__proto__` 這種名稱）。

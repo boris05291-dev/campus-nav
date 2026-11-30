@@ -102,7 +102,10 @@ class CampusGraph:
 
         # 第一步：登記所有地點，每個地點一開始沒有鄰居
         # 用 data["nodes"] 而不是 data.get，格式不對時會直接報錯，不會默默變成空地圖
-        for node in data["nodes"]:
+        for number, node in enumerate(data["nodes"], start=1):
+            # 每一筆要是 { }；寫成 null、數字或 [ ] 時，下面的 node["id"] 會出現看不懂的英文錯誤
+            if not isinstance(node, dict):
+                raise ValueError("nodes 的第 " + str(number) + " 筆要是 { } 包起來的地點資料：" + repr(node))
             place_id = node["id"]
             # 同一個 id 出現兩次，後面的會默默蓋掉前面的，所以直接報錯
             if place_id in self.places:
@@ -123,7 +126,9 @@ class CampusGraph:
             self.adjacency[place_id] = []
 
         # 第二步：把每條道路加進去
-        for edge in data["edges"]:
+        for number, edge in enumerate(data["edges"], start=1):
+            if not isinstance(edge, dict):
+                raise ValueError("edges 的第 " + str(number) + " 筆要是 { } 包起來的道路資料：" + repr(edge))
             self.add_road(edge["from"], edge["to"], edge["distance_m"], edge.get("path"), edge.get("stairs", False))
 
     # 加入一條雙向道路：a 可以走到 b，b 也可以走到 a

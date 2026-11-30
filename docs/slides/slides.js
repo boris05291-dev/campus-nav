@@ -93,7 +93,7 @@ function search(algorithm, useSlope) {
   function showAdjacency(id) {
     highlight.innerHTML = "";
     var items = graph.adjacency[id].map(function (pair) {
-      light(graph.edgeLookup[id + "|" + pair[0]]);
+      light(graph.edgeLookup[id][pair[0]]);
       return placeName(pair[0]) + "（" + pair[1] + " 公尺）";
     });
     info.innerHTML = "鄰接表：<b>" + placeName(id) + "</b> →<br>" + items.join("、");

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from core.graph import CampusGraph
+from core.pathfinder import dijkstra
 
 # 測試地圖放在這個測試檔旁邊（和 test_pathfinder.py 共用）
 TEST_MAP = os.path.join(os.path.dirname(__file__), "test_map.json")
@@ -138,6 +139,25 @@ class TestCampusGraph(unittest.TestCase):
                     CampusGraph(path)
         os.remove(path)
         os.rmdir(folder)
+
+    # id 是 __proto__、constructor、含 | 這些合法但特別的名字，也要讀得進來、找得到路
+    # （網頁版曾經把 __proto__ 誤判成重複；test_web_pathfinder.py 會比對兩版在這張圖上的結果一樣）
+    def test_strange_ids(self):
+        with open(BAD_MAPS, "r", encoding="utf-8") as f:
+            data = json.load(f)["ok_strange_ids"]
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "map.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        graph = CampusGraph(path)
+        os.remove(path)
+        os.rmdir(folder)
+        self.assertTrue(graph.is_stairs("a|b", "c"))
+        self.assertFalse(graph.is_stairs("a", "b|c"))
+        # 走一長串（5 段 × 110 = 550）比繞 hasOwnProperty（500 + 110 + 110 = 720）近
+        route, total = dijkstra(graph, "__proto__", "a")
+        self.assertEqual(route, ["__proto__", "constructor", "toString", "a|b", "c", "a"])
+        self.assertEqual(total, 550)
 
     # 只有緯度、沒有經度時，直線距離當作不知道（0），不能因為讀不到 lng 而當掉
     def test_straight_distance_missing_lng(self):

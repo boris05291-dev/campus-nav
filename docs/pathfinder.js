@@ -57,16 +57,24 @@ function buildGraph(data) {
   if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
     throw new Error("地圖檔的 nodes 和 edges 都要是陣列（用 [ ] 包起來）。");
   }
+  // 用地點 id 當鍵的物件都用 Object.create(null)（沒有原型的空物件）：一般的 {} 本來就有 __proto__、constructor、
+  // toString 這些內建名稱，id 剛好取這些名字時會被誤判成「已經有了」；Python 的 dict 沒有這個問題，兩版才會一致
   var graph = {
-    places: {},      // 地點 id -> {name, type, x, y, elevation, lat, lng, rooms}
-    order: [],       // 地點 id 照 JSON 的順序排；JS 物件會把 "6" 這種數字 id 排到最前面，所以另外記
-    adjacency: {},   // 地點 id -> [[相鄰地點 id, 距離], ...]
-    edges: [],       // 所有道路
-    edgeLookup: {}   // "a|b" -> 道路，兩個方向都記
+    places: Object.create(null),      // 地點 id -> {name, type, x, y, elevation, lat, lng, rooms}
+    order: [],                        // 地點 id 照 JSON 的順序排；JS 物件會把 "6" 這種數字 id 排到最前面，所以另外記
+    adjacency: Object.create(null),   // 地點 id -> [[相鄰地點 id, 距離], ...]
+    edges: [],                        // 所有道路
+    // 兩層：edgeLookup[a][b] -> 道路，兩個方向都記（對應 Python 用 (a, b) 當鍵）。
+    // 不用 a + "|" + b 接成一個字串，因為 id 裡有 | 時會撞在一起，例如 "a|b"+"c" 和 "a"+"b|c" 都是 "a|b|c"
+    edgeLookup: Object.create(null)
   };
 
   // 第一步：登記所有地點，每個地點一開始沒有鄰居；沒填的海拔、經緯度存 null，代表「不知道」
-  data.nodes.forEach(function (node) {
+  data.nodes.forEach(function (node, k) {
+    // 每一筆要是 { }；寫成 null、數字或 [ ] 時，下面讀 node.id 會出現看不懂的英文錯誤（和 Python 版一樣）
+    if (node === null || typeof node !== "object" || Array.isArray(node)) {
+      throw new Error("nodes 的第 " + (k + 1) + " 筆要是 { } 包起來的地點資料：" + JSON.stringify(node));
+    }
     // 同一個 id 出現兩次，後面的會蓋掉前面的，所以直接報錯（和 Python 版一樣）
     if (node.id in graph.places) throw new Error("地點 id 重複了：" + node.id);
     checkNode(node);
@@ -80,17 +88,21 @@ function buildGraph(data) {
     };
     graph.order.push(node.id);
     graph.adjacency[node.id] = [];
+    graph.edgeLookup[node.id] = Object.create(null);
   });
 
   // 第二步：照 JSON 的順序加入雙向道路（順序要和 Python 一樣，結果才會一模一樣）
-  data.edges.forEach(function (e) {
+  data.edges.forEach(function (e, k) {
+    if (e === null || typeof e !== "object" || Array.isArray(e)) {
+      throw new Error("edges 的第 " + (k + 1) + " 筆要是 { } 包起來的道路資料：" + JSON.stringify(e));
+    }
     var a = e.from, b = e.to, d = e.distance_m;
     if (!(a in graph.adjacency) || !(b in graph.adjacency)) {
       throw new Error("道路連到不存在的地點：" + a + " - " + b);
     }
     if (a === b) throw new Error("道路的兩端不能是同一個地點：" + a);
     // 同兩個地點之間只能有一條路，不然走的那條和查到的那條（長度、折線、樓梯）可能不一樣（和 Python 版一樣）
-    if ((a + "|" + b) in graph.edgeLookup) {
+    if (b in graph.edgeLookup[a]) {
       throw new Error("同兩個地點之間已經有一條路了，請在其中一條的中間加一個路口：" + a + " - " + b);
     }
     // 距離要大於 0：負的 Dijkstra 不能處理；0 公尺會讓 A* 的直線距離估計值高估（和 Python 版一樣）
@@ -110,8 +122,8 @@ function buildGraph(data) {
     var edge = { from: a, to: b, distance: d, path: path, stairs: e.stairs || false };
     graph.edges.push(edge);
     // 兩個方向都記，查的時候不用管方向（上面已經擋掉同兩點有兩條路的情況）
-    graph.edgeLookup[a + "|" + b] = edge;
-    graph.edgeLookup[b + "|" + a] = edge;
+    graph.edgeLookup[a][b] = edge;
+    graph.edgeLookup[b][a] = edge;
   });
   return graph;
 }
@@ -167,7 +179,7 @@ function climb(graph, a, b) {
 
 // a、b 之間的道路是不是樓梯；沒有直接相連的道路就回傳 false（對應 is_stairs）
 function isStairs(graph, a, b) {
-  var edge = graph.edgeLookup[a + "|" + b];
+  var edge = graph.edgeLookup[a][b];
   return edge ? edge.stairs : false;
 }
 
@@ -237,10 +249,10 @@ function heapSearch(graph, start, end, useSlope, counter, guess) {
   checkPlaces(graph, start, end);
   counter = startCounter(counter);
 
-  var distances = {};   // 目前找到從起點到每個地點的最小花費
+  var distances = Object.create(null);   // 目前找到從起點到每個地點的最小花費
   distances[start] = 0;
-  var previous = {};    // 最短路線上，每個地點是從哪裡走過來的
-  var visited = {};     // 已經確定最短距離的地點
+  var previous = Object.create(null);    // 最短路線上，每個地點是從哪裡走過來的
+  var visited = Object.create(null);     // 已經確定最短距離的地點
   var heap = [[guess(start), start]];
 
   while (heap.length > 0) {
@@ -292,9 +304,9 @@ function bellmanFord(graph, start, end, useSlope, counter) {
   checkPlaces(graph, start, end);
   counter = startCounter(counter);
 
-  var distances = {};
+  var distances = Object.create(null);
   distances[start] = 0;
-  var previous = {};
+  var previous = Object.create(null);
 
   for (var round = 0; round < graph.order.length - 1; round++) {
     counter.visited = counter.visited + 1;   // 記錄跑了幾輪
@@ -323,7 +335,7 @@ function bellmanFord(graph, start, end, useSlope, counter) {
 
 // 回傳「從 a 走到 b」的道路折線點；反方向走就把折線倒過來（對應 edge_points）
 function edgePoints(graph, a, b) {
-  var edge = graph.edgeLookup[a + "|" + b];
+  var edge = graph.edgeLookup[a][b];
   if (edge.from === a) return edge.path;
   return edge.path.slice().reverse();
 }
@@ -420,7 +432,7 @@ function planRoute(graph, start, end, hasVia, via, useSlope) {
 
 // 兩個直接相連的地點之間的道路距離（對應 distance_between）
 function distanceBetween(graph, a, b) {
-  return graph.edgeLookup[a + "|" + b].distance;
+  return graph.edgeLookup[a][b].distance;
 }
 
 // 整條路線的 [實際距離, 總共上坡幾公尺, 總共下坡幾公尺]（對應 route_summary）
@@ -574,7 +586,7 @@ function paretoRoutes(graph, start, end, counter) {
   counter.checked = 0;
   if (start === end) return [[[start], 0, 0]];
 
-  var bestClimb = {};   // 每個地點已確定標籤裡最小的爬升
+  var bestClimb = Object.create(null);   // 每個地點已確定標籤裡最小的爬升
   var finished = [];
   var number = 0;
   var heap = [[0, 0, number, start, null]];

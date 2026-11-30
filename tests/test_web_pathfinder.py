@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 import config
@@ -91,7 +92,8 @@ process.stdout.write(JSON.stringify(results));
 
 
 # 讀 tests/bad_maps.json（和 Python 的 test_graph.py 共用），每張地圖丟給 buildGraph，
-# 印出 [正確的那張有沒有讀成功, 每張壞地圖的錯誤訊息（沒報錯就是 null）]
+# 印出 [正確的那張有沒有讀成功, 每張壞地圖的錯誤訊息（沒報錯就是 null）,
+#       特別 id 那張圖上任兩點 × 兩種模式 × 三種演算法的 [路線, 花費]]
 NODE_BAD_MAPS_SCRIPT = """
 var fs = require("fs");
 var pf = require(process.argv[1]);
@@ -99,7 +101,18 @@ var maps = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 function tryBuild(data) {
   try { pf.buildGraph(data); return null; } catch (e) { return String(e.message); }
 }
-process.stdout.write(JSON.stringify([tryBuild(maps.ok), maps.bad.map(function (c) { return tryBuild(c[1]); })]));
+var strange = pf.buildGraph(maps.ok_strange_ids);
+var routes = [];
+strange.order.forEach(function (start) {
+  strange.order.forEach(function (end) {
+    [false, true].forEach(function (useSlope) {
+      [pf.dijkstra, pf.aStar, pf.bellmanFord].forEach(function (algorithm) {
+        routes.push(algorithm(strange, start, end, useSlope).slice(0, 2));
+      });
+    });
+  });
+});
+process.stdout.write(JSON.stringify([tryBuild(maps.ok), maps.bad.map(function (c) { return tryBuild(c[1]); }), routes]));
 """
 BAD_MAPS = os.path.join(os.path.dirname(__file__), "bad_maps.json")
 
@@ -114,10 +127,32 @@ class TestWebSameAsPython(unittest.TestCase):
             ["node", "-e", NODE_BAD_MAPS_SCRIPT, os.path.abspath(PATHFINDER_JS), BAD_MAPS],
             capture_output=True, check=True,
         ).stdout
-        ok_error, errors = json.loads(output.decode("utf-8"))
+        ok_error, errors, web_routes = json.loads(output.decode("utf-8"))
         self.assertIsNone(ok_error)
         with open(BAD_MAPS, "r", encoding="utf-8") as f:
-            names = [name for name, data in json.load(f)["bad"]]
+            maps = json.load(f)
+        names = [name for name, data in maps["bad"]]
+        self.assertEqual(len(errors), len(names))
+
+        # id 是 __proto__、constructor、含 | 的合法地圖：兩版都要讀得進來，每一組的路線和花費都一樣
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "strange.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(maps["ok_strange_ids"], f)
+        graph = CampusGraph(path)
+        shutil.rmtree(folder)
+        expected = []
+        for start in graph.places:
+            for end in graph.places:
+                for use_slope in [False, True]:
+                    for algorithm in [dijkstra, a_star, bellman_ford]:
+                        route, cost = algorithm(graph, start, end, use_slope)
+                        expected.append([route, cost])
+        self.assertEqual(len(web_routes), len(expected))
+        for web, python in zip(web_routes, expected):
+            self.assertEqual(web[0], python[0])
+            self.assertAlmostEqual(web[1], python[1], delta=1e-9)
+
         for name, error in zip(names, errors):
             with self.subTest(name):
                 self.assertIsNotNone(error, "網頁版沒有擋掉：" + name)
