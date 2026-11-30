@@ -20,7 +20,7 @@
 ## 架構
 
 - `data/map_data.json`：地點與道路資料（elevation 是海拔公尺、可不填，用來算坡度；x、y、path 是像素座標，當初對照 1560×839 的校園地圖描出來；stairs 標樓梯；floors 是各樓層單位；程式不使用背景圖，風景由 ui/scenery.py 自己畫）
-- `config.py`：顏色、字型、走路速度、坡度係數（CLIMB_FACTOR）等常數
+- `config.py`：顏色、字型、走路速度、坡度係數（Tobler 健行函數的 TOBLER_*）等常數
 - `core/graph.py`：CampusGraph 類別，讀 JSON、建鄰接表、算權重（含坡度 step_cost、A* 用的直線距離）
 - `core/pathfinder.py`：dijkstra、a_star、bellman_ford(graph, start, end, use_slope=False, counter=None) 回傳 (路線, 總花費)
 - `core/route.py`：plan_route 檢查輸入再找路線、route_via 途經點、build_stops 導航步驟、route_summary 距離與上下坡、compare_algorithms 比較三種演算法

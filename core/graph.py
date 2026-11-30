@@ -160,19 +160,15 @@ class CampusGraph:
 
     # 走一段路（從 a 到 b，長度 distance）的「花費」，演算法用它當權重，單位是「等於平地走幾公尺」
     # use_slope 是 False：花費就是距離
-    # use_slope 是 True：
-    # - 上坡：每爬 1 公尺，當作多走 config.CLIMB_FACTOR 公尺（奈史密斯規則：爬高 1 公尺大約和平地走 8 公尺一樣累）
-    #         再乘上「陡度加成」：坡度每多 1%，爬坡多花 config.STEEP_EXTRA%，所以越陡越慢
-    #         例：100 公尺爬 5 公尺（坡度 5%），加成 1.25 倍，花費 = 100 + 5 × 8 × 1.25 = 150
-    #         加成最多 config.STEEP_BONUS_MAX（1.5 倍），樓梯這種很陡的路才不會算得太慢
-    # - 緩下坡：走起來比較快，每下降 1 公尺少算 config.DOWNHILL_FACTOR 公尺，
-    #           但最多只少算 config.DOWNHILL_MAX（10%）
-    #           例：100 公尺下降 3 公尺，花費 = 100 - 3 × 2 = 94
-    # - 陡下坡（坡度達 config.STEEP_SLOPE）：要小心走，不會變快，花費就是距離
+    # use_slope 是 True：用 Tobler 健行函數算走路速度 v(s) = 6 × e^(−3.5 × |s + 0.05|)，s 是坡度（小數）
+    #   走這段路的時間 = 距離 ÷ v(s)，換成「平地要走幾公尺才花一樣的時間」就是 距離 × v(0) ÷ v(s)，
+    #   化簡後：花費 = 距離 × e^(3.5 × (|s + 0.05| − 0.05))
+    #   例：平路 s = 0，花費 = 距離；100 公尺爬 5 公尺（s = 0.05），花費 = 100 × e^0.175 ≈ 119
+    #       100 公尺下降 5 公尺（s = −0.05）最好走，花費 = 100 × e^(−0.175) ≈ 84，這也是花費最少的情況
     # - 樓梯（JSON 標了 "stairs": true）：不看坡度，上樓梯花費 = 距離 × config.STAIRS_UP_FACTOR，
     #   下樓梯 = 距離 × config.STAIRS_DOWN_FACTOR；兩邊一樣高（不知道哪邊高）時當作上樓梯
     #   例：10 公尺的樓梯，往上走花費 = 10 × 2 = 20，往下走 = 10 × 1.5 = 15
-    # 花費最少是距離的 9 成；A* 估計用的直線距離有把這 1 成和經緯度誤差都扣掉（見 straight_distance），
+    # 花費最少是距離的 e^(−0.175) ≈ 0.839 倍；A* 估計用的直線距離有把這部分和經緯度誤差都扣掉（見 straight_distance），
     # 所以估計值不會比真正的花費大，A* 的答案還是對的
     def step_cost(self, a, b, distance, use_slope):
         if not use_slope or distance == 0:
@@ -184,21 +180,9 @@ class CampusGraph:
                 return distance * config.STAIRS_UP_FACTOR
             return distance * config.STAIRS_DOWN_FACTOR
 
-        percent = up / distance * 100
-
-        if up > 0:
-            steep_bonus = 1 + percent * config.STEEP_EXTRA / 100
-            if steep_bonus > config.STEEP_BONUS_MAX:
-                steep_bonus = config.STEEP_BONUS_MAX
-            return distance + up * config.CLIMB_FACTOR * steep_bonus
-
-        if up < 0 and -percent < config.STEEP_SLOPE:
-            saved = -up * config.DOWNHILL_FACTOR
-            if saved > distance * config.DOWNHILL_MAX:
-                saved = distance * config.DOWNHILL_MAX
-            return distance - saved
-
-        return distance
+        slope = up / distance
+        best = config.TOBLER_BEST_SLOPE
+        return distance * math.exp(config.TOBLER_DECAY * (abs(slope - best) - abs(best)))
 
     # 用經緯度算 a、b 兩個地點的直線距離（公尺），公式是球面上兩點距離的 haversine 公式
     # 任何一個地點沒有經緯度，就回傳 0（A* 會變得和 Dijkstra 一樣，但答案還是對的）
@@ -215,9 +199,9 @@ class CampusGraph:
         h = math.sin(d_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(d_lng / 2) ** 2
         # A* 的估計值不能比「真正的花費」大，所以要打兩次折：
         # 1. 經緯度有誤差，實測有的道路比直線還短一點（最多約 4%），乘 0.9 留空間
-        # 2. 找最省力的路時，下坡花費最少只有距離的 (1 - DOWNHILL_MAX)，也就是 9 成，所以再乘這個數
-        # 0.9 × 0.9 = 0.81；tests/test_data.py 會檢查每條路都符合這個條件
-        safe = 0.9 * (1 - config.DOWNHILL_MAX)
+        # 2. 找最省力的路時，花費最少是在最好走的坡度（下坡 5%），只有距離的 e^(−3.5 × 0.05) ≈ 0.839 倍，所以再乘這個數
+        # 0.9 × 0.839 ≈ 0.755；tests/test_data.py 會檢查每條路都符合這個條件
+        safe = 0.9 * math.exp(-config.TOBLER_DECAY * abs(config.TOBLER_BEST_SLOPE))
         return 2 * earth_radius * math.asin(math.sqrt(h)) * safe
 
     # 用使用者打的文字找地點（路口不算），大小寫不分

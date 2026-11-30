@@ -5,6 +5,7 @@
 # - 坡度：上坡會被當成比較遠，「最省力路線」會繞開陡坡；route_summary 算對上下坡
 # - 樓梯：標了 stairs 的道路不看坡度，用固定倍數算花費
 
+import math
 import os
 import unittest
 
@@ -102,7 +103,7 @@ class TestRealMap(unittest.TestCase):
             with self.subTest(via=via):
                 for result in results:
                     self.assertAlmostEqual(result["cost"], results[0]["cost"], places=3)
-                    self.assertGreaterEqual(result["cost"], result["distance"] * 0.9)
+                    self.assertGreaterEqual(result["cost"], result["distance"] * math.exp(-config.TOBLER_DECAY * abs(config.TOBLER_BEST_SLOPE)))
 
 
 class TestSlope(unittest.TestCase):
@@ -125,36 +126,42 @@ class TestSlope(unittest.TestCase):
     def test_no_elevation_is_flat(self):
         self.assertEqual(self.graph.climb("GYM", "DORM"), 0)
 
-    # 上坡的花費 = 距離 + 爬升 × CLIMB_FACTOR × 陡度加成；不考慮坡度時花費就是距離
+    # Tobler 健行函數：花費 = 距離 × e^(3.5 × (|s + 0.05| − 0.05))；不考慮坡度時花費就是距離
     # 這裡直接傳距離進去，用 LIB→EAT 的高度差（爬 5 公尺）試不同坡度
     def test_step_cost_uphill(self):
-        steep_bonus = 1 + 5 * config.STEEP_EXTRA / 100        # 100 公尺爬 5 公尺，坡度 5%
-        self.assertAlmostEqual(self.graph.step_cost("LIB", "EAT", 100, True), 100 + 5 * config.CLIMB_FACTOR * steep_bonus)
+        self.assertAlmostEqual(self.graph.step_cost("LIB", "EAT", 100, True), 100 * math.exp(3.5 * 0.05))   # 坡度 5%
         self.assertEqual(self.graph.step_cost("LIB", "EAT", 4, False), 4)
 
-    # 越陡越慢：一樣爬 5 公尺，路越短（越陡），爬坡多花的部分越多
+    # 越陡越慢：一樣爬 5 公尺，路越短（越陡），每公尺的花費越多
     def test_steeper_is_slower(self):
-        gentle_extra = self.graph.step_cost("LIB", "EAT", 100, True) - 100    # 坡度 5%
-        steep_extra = self.graph.step_cost("LIB", "EAT", 50, True) - 50       # 坡度 10%
-        self.assertGreater(steep_extra, gentle_extra)
+        gentle = self.graph.step_cost("LIB", "EAT", 100, True) / 100    # 坡度 5%
+        steep = self.graph.step_cost("LIB", "EAT", 50, True) / 50       # 坡度 10%
+        self.assertGreater(steep, gentle)
 
-    # 陡度加成最多 STEEP_BONUS_MAX 倍：4 公尺爬 5 公尺（坡度 125%，像樓梯）也只乘 1.5 倍
-    def test_steep_bonus_limit(self):
-        self.assertAlmostEqual(self.graph.step_cost("LIB", "EAT", 4, True), 4 + 5 * config.CLIMB_FACTOR * config.STEEP_BONUS_MAX)
+    # 最好走的是下坡 5%：100 公尺下降 5 公尺，花費 = 100 × e^(−0.175)，比平地少
+    def test_best_slope_is_downhill_5(self):
+        self.assertAlmostEqual(self.graph.step_cost("EAT", "LIB", 100, True), 100 * math.exp(-3.5 * 0.05))
 
-    # 緩下坡比較快：100 公尺下降 3 公尺（坡度 3%），少算 3 × DOWNHILL_FACTOR 公尺
-    def test_gentle_downhill_faster(self):
-        self.graph.places["EAT"]["elevation"] = 3
-        self.assertEqual(self.graph.step_cost("EAT", "LIB", 100, True), 100 - 3 * config.DOWNHILL_FACTOR)
+    # 陡下坡比最好走的坡度慢：100 公尺下降 5 公尺（−5%）比 50 公尺下降 5 公尺（−10%）每公尺便宜
+    def test_steep_downhill_slower(self):
+        best = self.graph.step_cost("EAT", "LIB", 100, True) / 100
+        steep = self.graph.step_cost("EAT", "LIB", 50, True) / 50
+        self.assertGreater(steep, best)
 
-    # 下坡最多只快 DOWNHILL_MAX（10%）：100 公尺下降 5 公尺（坡度 5%）本來要少算 10 公尺，剛好碰到上限
-    # 70 公尺下降 5 公尺（坡度約 7%）要少算 10 公尺，超過上限，只少算 7 公尺
-    def test_downhill_limit(self):
-        self.assertAlmostEqual(self.graph.step_cost("EAT", "LIB", 70, True), 70 * (1 - config.DOWNHILL_MAX))
+    # 函數是連續的：舊公式在 −8% 會突然跳 10%，Tobler 在 −8% 左右兩邊幾乎一樣
+    def test_continuous_at_minus_8(self):
+        self.graph.places["EAT"]["elevation"] = 8
+        left = self.graph.step_cost("EAT", "LIB", 100.001, True) / 100.001    # 坡度略小於 8%
+        right = self.graph.step_cost("EAT", "LIB", 99.999, True) / 99.999     # 坡度略大於 8%
+        self.assertAlmostEqual(left, right, places=4)
 
-    # 陡下坡要小心走，不會變快：3 公尺下降 5 公尺，花費就是距離
-    def test_steep_downhill_not_faster(self):
-        self.assertEqual(self.graph.step_cost("EAT", "GYM", 3, True), 3)
+    # 花費一定是正的，而且最少是距離的 e^(−0.175) 倍（A* 的打折就是靠這個）
+    def test_cost_lower_bound(self):
+        lowest = math.exp(-config.TOBLER_DECAY * abs(config.TOBLER_BEST_SLOPE))
+        for distance in [1, 3, 50, 100, 1000]:
+            for a, b in [("LIB", "EAT"), ("EAT", "LIB")]:
+                with self.subTest(distance=distance, way=a + b):
+                    self.assertGreaterEqual(self.graph.step_cost(a, b, distance, True), distance * lowest - 1e-9)
 
     # 步行時間：平路就是距離 ÷ 走路速度；有上坡會比較久
     def test_walk_minutes(self):

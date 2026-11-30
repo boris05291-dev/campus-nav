@@ -261,7 +261,7 @@
           <div><b id="slope-distance"></b><span>公尺</span></div>
           <div><b id="slope-up"></b><span>公尺要往上爬</span></div>
         </div>
-        <div class="formula">權重從「距離」換成「花費」：<br>上坡花費 = 距離 + 爬升高度 × <b>8</b> × 陡度加成<br><span style="color:var(--soft)">8 倍來自登山的奈史密斯規則</span></div>
+        <div class="formula">權重從「距離」換成「花費」：<br>花費 = 距離 × <b>e<sup>3.5·(|s+0.05| − 0.05)</sup></b><br><span style="color:var(--soft)">Tobler 健行函數：坡度 s 下坡 5% 最好走，越陡越慢</span></div>
       </div>
     </div>
   </section>

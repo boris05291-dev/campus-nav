@@ -6,11 +6,9 @@
 // 坡度的係數，數字和 Python 的 config.py 一樣（改了 config.py 要一起改這裡；
 // tests/test_web_pathfinder.py 會比對最省力路線的花費，兩邊不一樣測試就會失敗）
 var SLOPE = {
-  CLIMB_FACTOR: 8,          // 上坡每爬 1 公尺，當作平地多走幾公尺
-  STEEP_EXTRA: 5,           // 坡度每多 1%，爬坡多花幾 %
-  STEEP_BONUS_MAX: 1.5,     // 陡度加成最多幾倍
-  DOWNHILL_FACTOR: 2,       // 緩下坡每下降 1 公尺，少算幾公尺
-  DOWNHILL_MAX: 0.1,        // 下坡最多少算幾成距離
+  TOBLER_MAX_SPEED: 6,      // Tobler 健行函數：最快的速度（公里/小時），算花費時會約掉
+  TOBLER_DECAY: 3.5,        // 坡度離最好走的坡度越遠，速度掉得越快
+  TOBLER_BEST_SLOPE: -0.05, // 最好走的坡度：下坡 5%
   STEEP_SLOPE: 8,           // 坡度達到幾 % 算陡
   STAIRS_UP_FACTOR: 2,      // 上樓梯：1 公尺當作平地走幾公尺
   STAIRS_DOWN_FACTOR: 1.5   // 下樓梯
@@ -113,7 +111,7 @@ function isStairs(graph, a, b) {
 }
 
 // 走一段路（從 a 到 b，長度 distance）的「花費」，等於平地走幾公尺（對應 step_cost，規則說明見 core/graph.py）
-// useSlope 是 false：花費就是距離；true：上坡加花費、緩下坡減一點、陡下坡和平路不變、樓梯用固定倍數
+// useSlope 是 false：花費就是距離；true：花費 = 距離 × e^(3.5 × (|s + 0.05| − 0.05))（Tobler 健行函數），樓梯用固定倍數
 function stepCost(graph, a, b, distance, useSlope) {
   if (!useSlope || distance === 0) return distance;
   var up = climb(graph, a, b);
@@ -122,22 +120,12 @@ function stepCost(graph, a, b, distance, useSlope) {
     return up >= 0 ? distance * SLOPE.STAIRS_UP_FACTOR : distance * SLOPE.STAIRS_DOWN_FACTOR;
   }
 
-  var percent = up / distance * 100;
-
-  if (up > 0) {
-    var steepBonus = Math.min(1 + percent * SLOPE.STEEP_EXTRA / 100, SLOPE.STEEP_BONUS_MAX);
-    return distance + up * SLOPE.CLIMB_FACTOR * steepBonus;
-  }
-
-  if (up < 0 && -percent < SLOPE.STEEP_SLOPE) {
-    var saved = Math.min(-up * SLOPE.DOWNHILL_FACTOR, distance * SLOPE.DOWNHILL_MAX);
-    return distance - saved;
-  }
-
-  return distance;
+  var slope = up / distance;
+  var best = SLOPE.TOBLER_BEST_SLOPE;
+  return distance * Math.exp(SLOPE.TOBLER_DECAY * (Math.abs(slope - best) - Math.abs(best)));
 }
 
-// 用經緯度算 a、b 的直線距離（haversine 公式），再打 0.81 折當 A* 的估計值（對應 straight_distance）
+// 用經緯度算 a、b 的直線距離（haversine 公式），再打約 0.755 折當 A* 的估計值（對應 straight_distance）
 // 打折的原因見 core/graph.py；沒有經緯度就回傳 0
 function straightDistance(graph, a, b) {
   var pa = graph.places[a], pb = graph.places[b];
@@ -148,7 +136,7 @@ function straightDistance(graph, a, b) {
   var dLng = (pb.lng - pa.lng) * toRad;
   var s1 = Math.sin(dLat / 2), s2 = Math.sin(dLng / 2);
   var h = s1 * s1 + Math.cos(lat1) * Math.cos(lat2) * s2 * s2;
-  var safe = 0.9 * (1 - SLOPE.DOWNHILL_MAX);
+  var safe = 0.9 * Math.exp(-SLOPE.TOBLER_DECAY * Math.abs(SLOPE.TOBLER_BEST_SLOPE));
   return 2 * 6371000 * Math.asin(Math.sqrt(h)) * safe;
 }
 

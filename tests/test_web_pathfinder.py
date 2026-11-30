@@ -1,7 +1,7 @@
 # tests/test_web_pathfinder.py
 # 負責：比對網頁版（docs/pathfinder.js）和 Python 版的三種演算法，結果要一模一樣。
 # 在真正的校園地圖上，33 個可以選的地點兩兩配對（1056 組），最短和最省力兩種模式、三種演算法都跑一次，
-# 比對路線、總花費、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）；
+# 比對路線、總花費（容許 10^-9 的誤差）、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）；
 # 也比對導航步驟（站點、距離、轉彎）、上下坡、步行時間，和搜尋地點的結果。
 # 這個測試要用 Node.js 執行 JavaScript；電腦沒有裝 Node.js 就自動跳過。
 
@@ -96,7 +96,11 @@ class TestWebSameAsPython(unittest.TestCase):
                         # Python 的 steps 每一步是 tuple，JSON 讀回來是 list，先換成一樣的格式再比
                         steps = [[places_in_step, checked] for places_in_step, checked in counter["steps"]]
                         expected = [path, cost, counter["visited"], counter["checked"], steps]
-                        if web_results[index] != expected:
+                        web = web_results[index]
+                        # 花費要用 e^x 算（Tobler），Python 和 JavaScript 的 exp 最後一位小數可能差一點點（約 10^-14），
+                        # 所以花費容許極小的誤差；路線、處理幾個地點、搜尋過程還是要完全一樣
+                        same_cost = abs(web[1] - cost) <= 1e-9
+                        if not same_cost or [web[0]] + web[2:] != [path] + expected[2:]:
                             self.fail(f"{algorithm.__name__} {start} → {end}（最省力：{use_slope}）結果不同：\n"
                                       f"網頁版：{web_results[index][:4]}\nPython：{expected[:4]}")
                         index = index + 1
