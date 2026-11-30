@@ -62,9 +62,12 @@ def inline(text):
 
 
 # 圖片獨立成一段：GIF 印在紙上不會動，跳過（後面都有一張 PNG）；PNG 縮到頁面寬度，下面加說明
+# SVG（例如規模實驗的圖）Word 不一定能轉，改用旁邊同名的 PNG
 def image(alt, src):
     if src.lower().endswith(".gif"):
         return ""
+    if src.lower().endswith(".svg"):
+        src = src[:-4] + ".png"
     path = os.path.join(ROOT, src)
     width, height = png_size(path)
     w = min(width, PAGE_WIDTH_PX)
