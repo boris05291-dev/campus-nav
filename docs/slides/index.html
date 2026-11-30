@@ -105,12 +105,17 @@
 
     /* 第 9、10 頁：卡片格子 */
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    /* 第 9 頁 Pareto：每條路線一個按鈕，旁邊一張「距離 vs 爬升」小圖 */
+    .pareto-list { display: grid; gap: 8px; margin-top: 14px; }
+    .pareto-list button { text-align: left; font-size: 18px; padding: 8px 14px; white-space: nowrap; }
+    .pareto-chart { margin-top: 12px; background: #fff; border-radius: 12px; }
+    .feedback-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 18px; line-height: 1.55; }
     .grid2 .card { padding: 24px 28px; }
     .grid2 .card h3 { font-size: 28px; margin-bottom: 10px; }
     .grid2 .card li, .grid2 .card p { font-size: 21px; }
     .big { font-size: 64px; font-weight: 900; color: var(--route); line-height: 1; }
 
-    /* 第 11、12 頁 */
+    /* 第 12、13 頁 */
     .demo-steps li { font-size: 28px; margin-bottom: 14px; }
     .url { font-size: 30px; font-weight: 700; color: #fff; word-break: break-all; }
     .qr { width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 10px; }
@@ -266,7 +271,21 @@
     </div>
   </section>
 
-  <!-- 9 資料與測試 -->
+  <!-- 9 Pareto 路線 -->
+  <section class="slide" data-id="pareto">
+    <div class="split">
+      <div class="map-wrap" id="pareto-map"></div>
+      <div class="side">
+        <p class="kicker">依老師第二次建議</p>
+        <h2>列出所有選擇</h2>
+        <p class="small" style="margin:6px 0 0">F → L：距離和爬升都不會被別條同時贏過的路線（Pareto 路線）；括號是比最短的多走、少爬幾公尺</p>
+        <div class="controls toggle pareto-list" id="pareto-list"></div>
+        <svg class="pareto-chart" id="pareto-chart" viewBox="0 0 440 200" role="img" aria-label="距離和爬升的 Pareto 前緣"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 資料與測試 -->
   <section class="slide" data-id="data">
     <p class="kicker">怎麼確定程式是對的</p>
     <h2>資料自己做，再用測試把關</h2>
@@ -281,29 +300,44 @@
       </div>
       <div class="card">
         <h3>自動測試</h3>
-        <p><span class="big">81</span> 個 unittest，全部通過</p>
+        <p><span class="big">89</span> 個 unittest，全部通過</p>
         <ul>
           <li>三種演算法在 1056 組起終點的答案都一樣</li>
           <li>檢查地圖資料：距離和畫的線合不合、每個點都走得到</li>
-          <li>網頁版（JavaScript）和 Python 版跑 6336 次，結果完全相同</li>
+          <li>網頁版（JavaScript）和 Python 版跑 6336 次，結果完全相同；Pareto 路線 1056 組也一樣</li>
+          <li>Pareto 路線和「列出所有路徑」的暴力法比對</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <!-- 10 老師建議 -->
+  <!-- 11 老師建議 -->
   <section class="slide" data-id="feedback">
     <p class="kicker">期中之後</p>
     <h2>依老師建議的改善</h2>
     <div class="grid2">
-      <div class="card"><h3>1. 修路徑圖</h3><p>依照 OpenStreetMap 重建路網，拿掉穿過湖面、空地的路，補上 C 大樓周圍的環狀路。</p></div>
-      <div class="card"><h3>2. 加入坡度</h3><p>110 個點都加上海拔；新增「最省力路線」，結果顯示上下坡和每段坡度。</p></div>
-      <div class="card"><h3>3. 三種演算法的差距</h3><p>新增 A*、Bellman-Ford、比較按鈕和搜尋過程動畫，整理出比較表。</p></div>
-      <div class="card"><h3>4. 字體不清楚</h3><p>字放大到 13～20 點、修正 Windows 縮放模糊、地圖名稱加白底。</p></div>
+      <div class="card">
+        <h3>第一次建議</h3>
+        <ul class="feedback-list">
+          <li><b>修路徑圖</b>：依 OpenStreetMap 重建路網</li>
+          <li><b>加入坡度</b>：110 個點加海拔，新增最省力路線</li>
+          <li><b>三種演算法的差距</b>：新增 A*、Bellman-Ford、比較動畫</li>
+          <li><b>字體不清楚</b>：字放大、修正縮放模糊、名稱加白底</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>第二次建議</h3>
+        <ul class="feedback-list">
+          <li><b>數學不足</b>：報告加入正確性證明、複雜度、haversine</li>
+          <li><b>資料不準</b>：海拔改用三個來源取中位數，量化誤差；計畫實地量測</li>
+          <li><b>坡度公式太隨意</b>：改用有實測根據、連續的 Tobler 健行函數</li>
+          <li><b>Dijkstra 太簡單</b>：新增多目標 Pareto 路線；規模實驗進行中</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <!-- 11 Demo -->
+  <!-- 12 Demo -->
   <section class="slide dark" data-id="demo">
     <p class="kicker">現場展示</p>
     <h2>Python 版程式</h2>
@@ -316,7 +350,7 @@
     <p class="small" style="color:#9fbcaa;margin-top:30px">（電腦沒有 Python 時，改播錄好的操作影片）</p>
   </section>
 
-  <!-- 12 結論 -->
+  <!-- 13 結論 -->
   <section class="slide dark" data-id="end">
     <p class="kicker">結論</p>
     <h2>學到的事與未來</h2>

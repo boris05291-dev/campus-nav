@@ -199,6 +199,78 @@ function search(algorithm, useSlope) {
   pages.slope = { enter: function () { show("short"); } };
 })();
 
+// ===== 第 9 頁：Pareto 路線（F 教學大樓 → L 無人機足球），點按鈕切換每一條 =====
+// 右下角的小圖：橫軸距離、直軸爬升，每條路線一個點；虛線是「加權和」能找到的凸包，凹進去的點加權和找不到
+(function () {
+  var map = makeMap(document.getElementById("pareto-map"));
+  var list = document.getElementById("pareto-list");
+  var chart = document.getElementById("pareto-chart");
+  var rows = paretoSummary(graph, paretoRoutes(graph, "F", "L"));
+  var SVG = "http://www.w3.org/2000/svg";
+
+  // 在小圖上畫一個 SVG 元素，attrs 是屬性
+  function add(tag, attrs, text) {
+    var el = document.createElementNS(SVG, tag);
+    Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    if (text !== undefined) el.textContent = text;
+    chart.appendChild(el);
+    return el;
+  }
+
+  // 把 (距離, 爬升) 換成小圖上的座標
+  var dMin = rows[0].distance, dMax = rows[rows.length - 1].distance;
+  var uMax = rows[0].climb, uMin = rows[rows.length - 1].climb;
+  function px(row) {
+    return [50 + (row.distance - dMin) / Math.max(dMax - dMin, 1) * 340,
+            160 - (row.climb - uMin) / Math.max(uMax - uMin, 1) * 110];
+  }
+
+  // 下凸包：照距離排好，中間的點在左右兩點連線上方（或線上）就不算（和 README 六.6 的說明一樣）
+  var hull = [];
+  rows.forEach(function (row) {
+    while (hull.length >= 2) {
+      var a = hull[hull.length - 2], b = hull[hull.length - 1];
+      var cross = (b.distance - a.distance) * (row.climb - a.climb) - (b.climb - a.climb) * (row.distance - a.distance);
+      if (cross <= 0) hull.pop(); else break;
+    }
+    hull.push(row);
+  });
+
+  add("text", { x: 230, y: 192, "text-anchor": "middle", "font-size": 14, fill: "#56685C" }, "距離（公尺）→");
+  add("text", { x: 430, y: 20, "text-anchor": "end", "font-size": 14, fill: "#56685C" }, "↑ 爬升（公尺）");
+  add("polyline", { points: hull.map(function (r) { return px(r).join(","); }).join(" "),
+                    fill: "none", stroke: "#9AA79E", "stroke-width": 2, "stroke-dasharray": "6 5" });
+  var dots = rows.map(function (row, i) {
+    var p = px(row);
+    var onHull = hull.indexOf(row) !== -1;
+    // 名稱一個寫在點上面、一個寫在下面，靠很近的點才不會疊在一起
+    add("text", { x: p[0], y: i % 2 === 0 ? p[1] - 12 : p[1] + 24, "text-anchor": "middle", "font-size": 13, fill: "#1C2A22" },
+        row.distance + " 公尺" + (onHull ? "" : "（加權和找不到）"));
+    return add("circle", { cx: p[0], cy: p[1], r: 7, fill: "#fff", stroke: "#1E4634", "stroke-width": 3 });
+  });
+
+  // 每條路線一個按鈕
+  var buttons = rows.map(function (row, i) {
+    var button = document.createElement("button");
+    button.textContent = row.distance + " 公尺・爬 " + row.climb.toFixed(1) + " 公尺" +
+                         (i === 0 ? "（最短）" : "（+" + row.extraM + " / −" + row.lessClimb.toFixed(1) + "）");
+    button.addEventListener("click", function () { show(i); });
+    list.appendChild(button);
+    return button;
+  });
+
+  // 顯示第 i 條：地圖畫出來、按鈕和小圖上的點反白
+  function show(i) {
+    map.layer.innerHTML = "";
+    drawRoute(graph, map.layer, rows[i].path, "#D7262B", 7, true);
+    drawEnds(graph, map.layer, rows[i].path);
+    buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", i === j); });
+    dots.forEach(function (d, j) { d.setAttribute("fill", i === j ? "#D7262B" : "#fff"); });
+  }
+
+  pages.pareto = { enter: function () { show(0); } };
+})();
+
 // ===== 換頁 =====
 
 // 換到第 n 頁（從 0 開始）：舊的那頁停下動畫，新的那頁開始

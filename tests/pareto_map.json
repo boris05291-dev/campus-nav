@@ -1,0 +1,28 @@
+{
+  "說明": "測試 Pareto 路線用的手畫小地圖（8 個點）。S → T 有三種取捨：經過 A（20 公尺、爬 12 公尺）、經過 B（28 公尺、爬 8 公尺）、經過 C（40 公尺、爬 1 公尺）。經過 B 那條在加權和的凸包上面，加權和找不到。S-D-B 和 S-B 一樣長、一樣爬，用來測平手。經過 E、F 和 D-C 的路線都被支配。",
+  "nodes": [
+    {"id": "S", "name": "S 起點", "type": "building", "x": 0, "y": 50, "elevation": 0},
+    {"id": "A", "name": "A 山頂", "type": "building", "x": 50, "y": 0, "elevation": 12},
+    {"id": "B", "name": "B 山腰", "type": "building", "x": 50, "y": 50, "elevation": 8},
+    {"id": "C", "name": "C 平地", "type": "building", "x": 50, "y": 100, "elevation": 1},
+    {"id": "D", "name": "D 小坡", "type": "building", "x": 25, "y": 75, "elevation": 3},
+    {"id": "E", "name": "E 下坡", "type": "building", "x": 75, "y": 10, "elevation": 5},
+    {"id": "F", "name": "F 河邊", "type": "building", "x": 75, "y": 100, "elevation": 0},
+    {"id": "T", "name": "T 終點", "type": "building", "x": 100, "y": 50, "elevation": 0}
+  ],
+  "edges": [
+    {"from": "S", "to": "A", "distance_m": 10},
+    {"from": "A", "to": "T", "distance_m": 10},
+    {"from": "S", "to": "B", "distance_m": 14},
+    {"from": "B", "to": "T", "distance_m": 14},
+    {"from": "S", "to": "C", "distance_m": 20},
+    {"from": "C", "to": "T", "distance_m": 20},
+    {"from": "S", "to": "D", "distance_m": 5},
+    {"from": "D", "to": "B", "distance_m": 9},
+    {"from": "D", "to": "C", "distance_m": 16},
+    {"from": "A", "to": "E", "distance_m": 3},
+    {"from": "E", "to": "T", "distance_m": 9},
+    {"from": "C", "to": "F", "distance_m": 4},
+    {"from": "F", "to": "T", "distance_m": 18}
+  ]
+}

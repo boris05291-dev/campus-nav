@@ -2,7 +2,7 @@
 # 負責：比對網頁版（docs/pathfinder.js）和 Python 版的三種演算法，結果要一模一樣。
 # 在真正的校園地圖上，33 個可以選的地點兩兩配對（1056 組），最短和最省力兩種模式、三種演算法都跑一次，
 # 比對路線、總花費（容許 10^-9 的誤差）、處理幾個地點、檢查幾次道路、每一步的搜尋過程（動畫用的）；
-# 也比對導航步驟（站點、距離、轉彎）、上下坡、步行時間，和搜尋地點的結果。
+# 也比對導航步驟（站點、距離、轉彎）、上下坡、步行時間、Pareto 路線，和搜尋地點的結果。
 # 這個測試要用 Node.js 執行 JavaScript；電腦沒有裝 Node.js 就自動跳過。
 
 import json
@@ -14,7 +14,7 @@ import unittest
 
 import config
 from core.graph import CampusGraph
-from core.pathfinder import a_star, bellman_ford, dijkstra
+from core.pathfinder import a_star, bellman_ford, dijkstra, pareto_routes
 from core.route import build_stops, route_summary, walk_minutes
 
 PATHFINDER_JS = os.path.join(os.path.dirname(__file__), "..", "docs", "pathfinder.js")
@@ -68,6 +68,25 @@ places.forEach(function (start) {
 });
 var search = words.map(function (w) { return [pf.suggest(graph, w), pf.findPlace(graph, w)]; });
 process.stdout.write(JSON.stringify({ routes: routes, search: search }));
+"""
+
+# 用 Node.js 跑網頁版的 Pareto 路線：每組起終點輸出 [路線清單, 拿出幾個標籤, 檢查幾次道路]
+NODE_PARETO_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+var graph = pf.buildGraph(data);
+var places = data.nodes.filter(function (n) { return n.type !== "junction"; }).map(function (n) { return n.id; });
+var results = [];
+places.forEach(function (start) {
+  places.forEach(function (end) {
+    if (start === end) return;
+    var counter = {};
+    var routes = pf.paretoRoutes(graph, start, end, counter);
+    results.push([routes, counter.labels, counter.checked]);
+  });
+});
+process.stdout.write(JSON.stringify(results));
 """
 
 
@@ -138,6 +157,29 @@ class TestWebSameAsPython(unittest.TestCase):
             self.assertEqual(web_find, graph.find_place(word), f"找到的地點不同：「{word}」")
 
 
+    # 網頁版的 Pareto 路線和 Python 版跑同樣的 1056 組：路線、距離、爬升、拿出幾個標籤、檢查幾次道路都要一樣
+    # 爬升是小數的加總，兩邊加的順序一樣，結果就會完全一樣
+    def test_same_pareto_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_PARETO_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH],
+            capture_output=True, check=True,
+        ).stdout
+        web_results = json.loads(output.decode("utf-8"))
+
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        places = [p for p in graph.places if graph.places[p]["type"] != "junction"]
+        index = 0
+        for start in places:
+            for end in places:
+                if start == end:
+                    continue
+                counter = {}
+                routes = [[path, distance, up] for path, distance, up in pareto_routes(graph, start, end, counter)]
+                self.assertEqual(web_results[index], [routes, counter["labels"], counter["checked"]], f"{start} → {end}")
+                index = index + 1
+        self.assertEqual(index, 1056)
+
+
 class TestWebConstants(unittest.TestCase):
 
     # 網頁版從 config.py 手抄的常數（走路速度、三種演算法的顏色）要和 Python 版一樣，改了一邊忘了改另一邊會失敗
@@ -150,6 +192,9 @@ class TestWebConstants(unittest.TestCase):
         walk_speed = re.search(r"var WALK_SPEED = (\d+);", pathfinder).group(1)
         colors = re.search(r"var SEARCH_COLORS = (\[.*?\]);", animate).group(1)
         self.assertEqual(int(walk_speed), config.WALK_SPEED)
+        # Pareto 路線合併的單位
+        self.assertEqual(float(re.search(r"var PARETO_DISTANCE_STEP = ([\d.]+);", pathfinder).group(1)), config.PARETO_DISTANCE_STEP)
+        self.assertEqual(float(re.search(r"var PARETO_CLIMB_STEP = ([\d.]+);", pathfinder).group(1)), config.PARETO_CLIMB_STEP)
         self.assertEqual(json.loads(colors), config.COMPARE_COLORS)
 
 

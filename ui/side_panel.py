@@ -150,9 +150,10 @@ class SearchBox:
 class SidePanel(tk.Frame):
 
     # 建立面板：標題、起點終點輸入框、按鈕、結果區
-    # on_search 是按下「找路線」時要呼叫的函式，on_compare 是按下「比較三種演算法」時要呼叫的函式
+    # on_search 是按下「找路線」時要呼叫的函式，on_choices 是按下「列出所有選擇」時要呼叫的函式，
+    # on_compare 是按下「比較三種演算法」時要呼叫的函式
     # has_elevation：地圖資料有沒有高度，沒有的話在勾選框旁邊提醒（都由 app.py 傳進來）
-    def __init__(self, parent, graph, on_search, on_compare, has_elevation):
+    def __init__(self, parent, graph, on_search, on_choices, on_compare, has_elevation):
         super().__init__(
             parent,
             width=config.PANEL_WIDTH,
@@ -212,6 +213,9 @@ class SidePanel(tk.Frame):
 
         search_button = tk.Button(self, text="找路線", font=config.BOLD_FONT, command=on_search)
         search_button.pack(fill=tk.X, padx=16, pady=(8, 0))
+
+        choices_button = tk.Button(self, text="列出所有選擇（距離 vs 爬升）", font=config.TEXT_FONT, command=on_choices)
+        choices_button.pack(fill=tk.X, padx=16, pady=(8, 0))
 
         compare_button = tk.Button(self, text="比較三種演算法", font=config.TEXT_FONT, command=on_compare)
         compare_button.pack(fill=tk.X, padx=16, pady=(8, 8))
@@ -410,6 +414,31 @@ class SidePanel(tk.Frame):
                                fg=config.COMPARE_COLORS[i], command=lambda index=i: on_play([index]))
             button.pack(side=tk.LEFT, padx=(0, 4))
         self.add_widget(row)
+
+    # 顯示所有 Pareto 路線：每條一個按鈕，寫距離、爬升、步行時間，和最短路線相比多走、少爬多少
+    # rows 是 core/route.py pareto_summary 的結果；on_pick 是點按鈕時要呼叫的函式（傳入路線，在地圖上畫出來）
+    def show_choices(self, rows, on_pick):
+        self.clear_result()
+        self.result_text.config(state="normal")
+        self.result_text.insert(tk.END, "所有選擇（共 " + str(len(rows)) + " 條）\n", "bold")
+        self.result_text.insert(tk.END, "每一條都是「多走一點路，換少爬一點坡」的一種取捨，"
+                                        "沒有任何路線距離和爬升都比它好。點一條就會畫在地圖上。\n\n")
+        for i in range(len(rows)):
+            row = rows[i]
+            text = (str(i + 1) + ". " + str(row["distance"]) + " 公尺、爬 " + str(round(row["climb"], 1)) + " 公尺、約 "
+                    + str(round(row["minutes"], 1)) + " 分鐘")
+            if i == 0:
+                text = text + "\n    最短路線"
+            else:
+                text = (text + "\n    多走 " + str(row["extra_m"]) + " 公尺，少爬 "
+                        + str(round(row["less_climb"], 1)) + " 公尺")
+            # path=row["path"] 把「這一條的路線」存進 lambda，不然每個按鈕都會畫最後一條
+            button = tk.Button(self.result_text, text=text, font=config.LABEL_FONT, justify=tk.LEFT, anchor="w",
+                               width=30, command=lambda path=row["path"]: on_pick(path))
+            self.add_widget(button)
+        if len(rows) == 1:
+            self.result_text.insert(tk.END, "\n只有一條：最短的路線剛好也是爬最少的。")
+        self.result_text.config(state="disabled")
 
     # 顯示三種演算法的比較結果
     # results 是 core/route.py compare_algorithms 回傳的清單；place_count、road_count 是地圖有幾個地點、幾條路

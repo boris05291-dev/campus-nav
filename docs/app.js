@@ -1,6 +1,7 @@
 // docs/app.js
 // 負責：網頁版的畫面。讀 map_data.js → 畫地圖（SVG）→ 推薦清單、點地圖選地點 →
-// 按下「開始導航」畫出路線；按下「比較三種演算法」播放搜尋過程動畫、畫長條圖。
+// 按下「開始導航」畫出路線；按下「列出所有選擇」列出距離和爬升的每一種取捨（Pareto 路線）；
+// 按下「比較三種演算法」播放搜尋過程動畫、畫長條圖。
 // 計算的部分（建圖、三種演算法、整理站點、上下坡）在 pathfinder.js；畫地圖在 map.js；搜尋過程動畫在 animate.js。
 
 var graph = null;
@@ -153,9 +154,7 @@ function findRoute() {
   if (planned === null) return;
   var path = planned.path;
 
-  clearRoute();
-  drawRoute(graph, routeLayer, path, "#D7262B", 6, true);   // 從起點「畫」到終點（map.js）
-  drawEnds(graph, routeLayer, path);
+  showPath(path);
 
   // 最省力模式下 planRoute 回傳的是花費，所以實際距離、上下坡另外算；步行時間依坡度換算（和 Python 版一樣）
   var summary = routeSummary(graph, path);
@@ -178,6 +177,43 @@ function findRoute() {
     html += '<li class="stop">' + shortName(graph, stop[0]) + "</li>";
   });
   resultBox.innerHTML = html + "</ol>";
+}
+
+// 在地圖上畫一條路線（從起點畫到終點），再標上起點、終點
+function showPath(path) {
+  clearRoute();
+  drawRoute(graph, routeLayer, path, "#D7262B", 6, true);   // map.js
+  drawEnds(graph, routeLayer, path);
+}
+
+// 按下「列出所有選擇」：找出起點到終點的所有 Pareto 路線（對應 Python 版 list_choices），
+// 每條一個按鈕，寫距離、爬升、步行時間和取捨；點一條就畫在地圖上，一開始先畫最短的
+// Pareto 路線只看起點和終點，有填途經點時請使用者先清空
+function listChoices() {
+  if (viaInput.value.trim() !== "") return showError("「列出所有選擇」只看起點和終點，請先把途經點清空。");
+  var planned = plan();
+  if (planned === null) return;
+  var path = planned.path;
+  var rows = paretoSummary(graph, paretoRoutes(graph, path[0], path[path.length - 1]));
+
+  var html = '<p class="mode">所有選擇（共 ' + rows.length + " 條）</p>" +
+             '<p class="note">每一條都是「多走一點路，換少爬一點坡」的一種取捨，沒有任何路線距離和爬升都比它好。點一條就會畫在地圖上。</p><ul class="choices">';
+  rows.forEach(function (row, i) {
+    var trade = i === 0 ? "最短路線" : "多走 " + row.extraM + " 公尺，少爬 " + row.lessClimb.toFixed(1) + " 公尺";
+    html += '<li><button data-choice="' + i + '" aria-pressed="false"><b>' + row.distance + " 公尺</b>・爬 " + row.climb.toFixed(1) +
+            " 公尺・約 " + row.minutes.toFixed(1) + " 分鐘<small>" + trade + "</small></button></li>";
+  });
+  html += "</ul>";
+  if (rows.length === 1) html += '<p class="note">只有一條：最短的路線剛好也是爬最少的。</p>';
+  resultBox.innerHTML = html;
+
+  var buttons = resultBox.querySelectorAll("[data-choice]");
+  function pick(index) {
+    buttons.forEach(function (b, i) { b.setAttribute("aria-pressed", i === index ? "true" : "false"); });
+    showPath(rows[index].path);
+  }
+  buttons.forEach(function (button, i) { button.addEventListener("click", function () { pick(i); }); });
+  pick(0);
 }
 
 // 做一張橫的長條圖（HTML）：最大的值畫滿，其他照比例縮短，一眼看得出差幾倍（對應 make_bar_chart）
@@ -262,6 +298,7 @@ try {
   setupSearchBox(endInput, findRoute);
   document.getElementById("go").addEventListener("click", findRoute);
   document.getElementById("compare").addEventListener("click", compare);
+  document.getElementById("choices").addEventListener("click", listChoices);
   // 交換起點和終點的文字；兩個都是有效地點就直接找回程（途經點不動）
   document.getElementById("swap").addEventListener("click", function () {
     var t = startInput.value;

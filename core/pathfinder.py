@@ -4,6 +4,7 @@
 #   a_star(graph, start, end)        A*：Dijkstra 再加上「離終點還有多遠」的估計，比較快找到終點
 #   bellman_ford(graph, start, end)  Bellman-Ford：把所有道路一輪一輪重複檢查，直到不再變短
 # 三個函式都回傳 (路線, 總花費)，路線是依序經過的地點清單。
+# 另外還有 pareto_routes(graph, start, end)：同時看「距離」和「爬升」兩個目標，列出所有 Pareto 路線（見函式說明）
 # - 起點等於終點：回傳 ([起點], 0)
 # - 走不到終點：回傳 ([], float("inf"))
 #
@@ -17,6 +18,9 @@
 #                                Dijkstra、A* 每一步處理一個地點；Bellman-Ford 每一步是一輪，記這一輪變近的地點
 
 import heapq
+import math
+
+import config
 
 
 # 檢查起點和終點存不存在，打錯字時直接報錯，不要默默回傳「走不到」
@@ -172,3 +176,98 @@ def bellman_ford(graph, start, end, use_slope=False, counter=None):
             break
 
     return build_path(previous, distances, start, end)
+
+
+# 從 a 走到 b 要往上爬幾公尺（下坡不算，當作 0），Pareto 路線的第二個目標「總爬升」用它加總
+def climb_up(graph, a, b):
+    return max(graph.climb(a, b), 0)
+
+
+# 兩條路線的 (距離, 爬升) 在「距離取到 1 公尺、爬升取到 0.5 公尺」之後，a 是不是至少一樣好
+# （兩項都 ≤ b）；差一點點的路線看起來就一樣，不用分成兩條列出來
+def close_enough_or_better(a, b):
+    # 四捨五入用 floor(x + 0.5)，不用 round：Python 的 round 遇到 .5 會取偶數，網頁版的 Math.round 不會
+    def rounded(route):
+        return (math.floor(route[1] / config.PARETO_DISTANCE_STEP + 0.5),
+                math.floor(route[2] / config.PARETO_CLIMB_STEP + 0.5))
+    ra = rounded(a)
+    rb = rounded(b)
+    return ra[0] <= rb[0] and ra[1] <= rb[1]
+
+
+# 把幾乎一樣的路線合併：routes 已經依 (距離, 爬升) 排好，如果前面有一條路線在取整數後
+# 兩項都不比它差，就把它拿掉（前面那條距離比較短或一樣，留前面的）
+# 這樣留下來的路線，取整數後也是兩兩互不支配
+def merge_close_routes(routes):
+    kept = []
+    for route in routes:
+        dominated = False
+        for other in kept:
+            if close_enough_or_better(other, route):
+                dominated = True
+        if not dominated:
+            kept.append(route)
+    return kept
+
+
+# 多目標最短路徑：同時看兩個目標，總距離 D（公尺）和總爬升 U（只算往上爬的公尺）
+# 路線 A 的 D、U 都 ≤ B，而且至少一項 <，就說 A「支配」B（A 比 B 好，B 不用考慮）；
+# 沒有被任何路線支配的就是「Pareto 路線」，每一條都代表一種取捨：多走一點路，換少爬一點坡
+# 回傳 [(路線, 距離, 爬升), ...]，依距離由小到大排；起點等於終點回傳 [([起點], 0, 0)]，走不到回傳 []
+#
+# 演算法：多目標標籤設定法（Martins 1984）
+# - 「標籤」代表一條從起點走到某個地點的部分路線：(距離, 爬升, 編號, 地點, 上一個標籤)
+# - heap 依 (距離, 爬升) 的字典順序拿出標籤（先比距離，一樣再比爬升；編號讓順序固定，網頁版才會一模一樣）
+# - 拿出的標籤如果被「這個地點已經確定的標籤」或「終點已經確定的標籤」支配（兩項都不比它好），就丟掉；
+#   否則確定它，並往每個鄰居延伸出新標籤
+# - 因為依字典順序拿出，先確定的標籤距離一定 ≤ 現在這個，所以只要比爬升：
+#   每個地點記住「已確定標籤裡最小的爬升」，現在的爬升 ≥ 它就是被支配
+# - 權重都不是負的，所以先拿出的標籤不會被之後才拿出的支配，確定了就不會錯（README 六有證明）
+# 最後用 merge_close_routes 把取整數後幾乎一樣的路線合併
+# counter 可以不填：counter["labels"] 拿出幾個標籤、counter["checked"] 檢查幾次道路
+def pareto_routes(graph, start, end, counter=None):
+    check_places(graph, start, end)
+    if counter is None:
+        counter = {}
+    counter["labels"] = 0
+    counter["checked"] = 0
+    if start == end:
+        return [([start], 0, 0)]
+
+    # 每個地點已確定標籤裡最小的爬升；還沒有確定的標籤就是無限大
+    best_climb = {}
+    # 終點確定的標籤，就是答案
+    finished = []
+    number = 0
+    heap = [(0, 0, number, start, None)]
+    # 爬升是小數，加法可能差一點點（例如 0.30000000000000004），比較時容許這一點誤差
+    tiny = 1e-9
+
+    while heap:
+        label = heapq.heappop(heap)
+        distance, up, _, place, previous = label
+        counter["labels"] = counter["labels"] + 1
+        if up >= best_climb.get(place, float("inf")) - tiny:
+            continue
+        if up >= best_climb.get(end, float("inf")) - tiny:
+            continue
+        best_climb[place] = up
+        if place == end:
+            finished.append(label)
+            continue
+        for neighbor, road in graph.neighbors(place):
+            counter["checked"] = counter["checked"] + 1
+            number = number + 1
+            heapq.heappush(heap, (distance + road, up + climb_up(graph, place, neighbor), number, neighbor, label))
+
+    routes = []
+    for label in finished:
+        # 沿著「上一個標籤」往回走到起點，再反轉，就是路線
+        path = []
+        step = label
+        while step is not None:
+            path.append(step[3])
+            step = step[4]
+        path.reverse()
+        routes.append((path, label[0], label[1]))
+    return merge_close_routes(routes)

@@ -8,6 +8,7 @@
 # - route_summary：整條路線的實際距離、總共上坡幾公尺、下坡幾公尺
 # - walk_minutes：整條路線的步行時間（上坡越陡越慢、緩下坡稍微快）
 # - stairs_count：路線上有幾段樓梯
+# - pareto_summary：整理 Pareto 路線（每條的距離、爬升、步行時間，和最短路線相比多走幾公尺、少爬幾公尺）
 # - compare_algorithms：同一段路用 Dijkstra、A*、Bellman-Ford 各找一次，比較它們的差別（含搜尋過程，給動畫用）
 # 這裡只做計算，不碰 tkinter，所以可以直接用 unittest 測試。
 
@@ -189,6 +190,23 @@ def stairs_count(graph, path):
         if graph.is_stairs(path[i], path[i + 1]):
             count = count + 1
     return count
+
+
+# 把 pareto_routes 的結果整理成畫面要顯示的資料，每條路線一筆字典：
+#   path 路線、distance 距離、climb 總爬升、minutes 步行時間、
+#   extra_m 比最短路線多走幾公尺、less_climb 比最短路線少爬幾公尺（第一條就是最短路線，兩個都是 0）
+def pareto_summary(graph, routes):
+    rows = []
+    for path, distance, climb in routes:
+        rows.append({
+            "path": path,
+            "distance": distance,
+            "climb": climb,
+            "minutes": walk_minutes(graph, path),
+            "extra_m": distance - routes[0][1],
+            "less_climb": routes[0][2] - climb,
+        })
+    return rows
 
 
 # 用三種演算法各找一次同一段路（start → via → end，via 可以是 None），比較它們的差別

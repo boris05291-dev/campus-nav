@@ -14,6 +14,10 @@ var SLOPE = {
   STAIRS_DOWN_FACTOR: 1.5   // 下樓梯
 };
 
+// Pareto 路線合併幾乎一樣的路線時，距離取到幾公尺、爬升取到幾公尺（和 config.py 一樣）
+var PARETO_DISTANCE_STEP = 1;
+var PARETO_CLIMB_STEP = 0.5;
+
 // 讀進 JSON 資料，建立地點表和鄰接表（對應 Python 的 CampusGraph.load）
 function buildGraph(data) {
   var graph = {
@@ -59,9 +63,13 @@ function buildGraph(data) {
   return graph;
 }
 
-// 比較兩個 [距離, 地點id]：先比距離，一樣再比 id（和 Python 比較 tuple 的規則一樣）
+// 比較 heap 裡的兩個項目，例如 [距離, 地點id]：先比第一個，一樣再比第二個……（和 Python 比較 tuple 的規則一樣）
 function less(p, q) {
-  return p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]);
+  for (var i = 0; i < p.length; i++) {
+    if (p[i] < q[i]) return true;
+    if (p[i] > q[i]) return false;
+  }
+  return false;
 }
 
 // 把一個項目放進 heap（最小堆積），對應 Python 的 heapq.heappush
@@ -473,10 +481,81 @@ function turnText(x1, y1, x2, y2, x3, y3) {
   return turn > 0 ? "右轉" : "左轉";
 }
 
+// 從 a 走到 b 要往上爬幾公尺，下坡當作 0（對應 climb_up）
+function climbUp(graph, a, b) {
+  return Math.max(climb(graph, a, b), 0);
+}
+
+// 把幾乎一樣的路線合併：前面有一條在「距離取到 1 公尺、爬升取到 0.5 公尺」後兩項都不比它差，就拿掉（對應 merge_close_routes）
+function mergeCloseRoutes(routes) {
+  function rounded(route) {
+    return [Math.floor(route[1] / PARETO_DISTANCE_STEP + 0.5), Math.floor(route[2] / PARETO_CLIMB_STEP + 0.5)];
+  }
+  var kept = [];
+  routes.forEach(function (route) {
+    var r = rounded(route);
+    var dominated = kept.some(function (other) {
+      var o = rounded(other);
+      return o[0] <= r[0] && o[1] <= r[1];
+    });
+    if (!dominated) kept.push(route);
+  });
+  return kept;
+}
+
+// 多目標最短路徑：列出距離和爬升的所有 Pareto 路線，回傳 [[路線, 距離, 爬升], ...]（對應 pareto_routes，說明見 core/pathfinder.py）
+// 標籤是 [距離, 爬升, 編號, 地點, 上一個標籤]，heap 依 (距離, 爬升, 編號) 拿出，順序和 Python 版一模一樣
+function paretoRoutes(graph, start, end, counter) {
+  checkPlaces(graph, start, end);
+  counter = counter || {};
+  counter.labels = 0;
+  counter.checked = 0;
+  if (start === end) return [[[start], 0, 0]];
+
+  var bestClimb = {};   // 每個地點已確定標籤裡最小的爬升
+  var finished = [];
+  var number = 0;
+  var heap = [[0, 0, number, start, null]];
+  var tiny = 1e-9;
+  function best(place) { return place in bestClimb ? bestClimb[place] : Infinity; }
+
+  while (heap.length > 0) {
+    var label = heapPop(heap);
+    var place = label[3];
+    counter.labels = counter.labels + 1;
+    if (label[1] >= best(place) - tiny || label[1] >= best(end) - tiny) continue;
+    bestClimb[place] = label[1];
+    if (place === end) { finished.push(label); continue; }
+    graph.adjacency[place].forEach(function (pair) {
+      counter.checked = counter.checked + 1;
+      number = number + 1;
+      heapPush(heap, [label[0] + pair[1], label[1] + climbUp(graph, place, pair[0]), number, pair[0], label]);
+    });
+  }
+
+  var routes = finished.map(function (label) {
+    var path = [];
+    for (var step = label; step !== null; step = step[4]) path.push(step[3]);
+    return [path.reverse(), label[0], label[1]];
+  });
+  return mergeCloseRoutes(routes);
+}
+
+// 整理 Pareto 路線給畫面顯示：距離、爬升、步行時間、比最短路線多走幾公尺、少爬幾公尺（對應 pareto_summary）
+function paretoSummary(graph, routes) {
+  return routes.map(function (route) {
+    return {
+      path: route[0], distance: route[1], climb: route[2], minutes: walkMinutes(graph, route[0]),
+      extraM: route[1] - routes[0][1], lessClimb: routes[0][2] - route[2]
+    };
+  });
+}
+
 // 在 Node.js 裡執行時，把比對測試（tests/test_web_pathfinder.py）用到的東西匯出；在瀏覽器裡沒有 module，會直接跳過
 if (typeof module !== "undefined") {
   module.exports = {
     buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
-    suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes
+    suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes,
+    paretoRoutes: paretoRoutes, paretoSummary: paretoSummary
   };
 }

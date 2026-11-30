@@ -1,6 +1,6 @@
 # ui/app.py
 # 負責：建立 tkinter 主視窗，把地圖區（map_view）和側邊欄（side_panel）組合起來，
-# 並在使用者按下「找路線」或「比較三種演算法」後，呼叫演算法、把結果交給畫面顯示，
+# 並在使用者按下「找路線」、「列出所有選擇」或「比較三種演算法」後，呼叫演算法、把結果交給畫面顯示，
 # 比較時還會在地圖上播放三種演算法的搜尋過程動畫。
 # 排版：左邊地圖畫布（大小見 config.MAP_WIDTH、MAP_HEIGHT），右邊控制面板（寬度見 config.PANEL_WIDTH）。
 
@@ -8,7 +8,9 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 import config
-from core.route import build_stops, compare_algorithms, plan_route, route_summary, stairs_count, walk_minutes
+from core.pathfinder import pareto_routes
+from core.route import (build_stops, compare_algorithms, pareto_summary, plan_route, route_summary, stairs_count,
+                        walk_minutes)
 from ui.map_view import MapView
 from ui.side_panel import SidePanel
 
@@ -34,8 +36,8 @@ class App(tk.Tk):
         self.map_view = MapView(self, graph, lambda place_id: self.side_panel.fill_from_map(place_id, self.map_view.clear_route))
         self.map_view.pack(side=tk.LEFT)
 
-        # 把 self.find_route、self.compare 交給面板，按鈕按下去就會執行它們
-        self.side_panel = SidePanel(self, graph, self.find_route, self.compare, self.has_elevation())
+        # 把 self.find_route、self.list_choices、self.compare 交給面板，按鈕按下去就會執行它們
+        self.side_panel = SidePanel(self, graph, self.find_route, self.list_choices, self.compare, self.has_elevation())
         self.side_panel.pack(side=tk.RIGHT, fill=tk.Y)
 
     # 從 config.FONT_CHOICES 裡挑第一個這台電腦有的字型，換掉 config 裡的字型設定
@@ -117,6 +119,21 @@ class App(tk.Tk):
 
         self.map_view.draw_route(path)
         self.side_panel.show_result(stops, distance, minutes, up, down, stairs)
+
+    # 按下「列出所有選擇」時執行：找出起點到終點的所有 Pareto 路線（距離和爬升的每一種取捨），
+    # 右邊列出每一條，點一條就在地圖上畫出來；一開始先畫最短的那條
+    # Pareto 路線只看起點和終點，有填途經點時請使用者先清空
+    def list_choices(self):
+        if self.side_panel.has_via():
+            self.map_view.clear_route()
+            self.side_panel.show_message("「列出所有選擇」只看起點和終點，\n請先把途經點清空。")
+            return
+        path = self.plan()
+        if path is None:
+            return
+        rows = pareto_summary(self.graph, pareto_routes(self.graph, path[0], path[-1]))
+        self.side_panel.show_choices(rows, self.map_view.draw_route)
+        self.map_view.draw_route(rows[0]["path"])
 
     # 按下「比較三種演算法」時執行：同一段路用 Dijkstra、A*、Bellman-Ford 各找一次，
     # 結果區用長條圖比較工作量和時間，地圖上依序播放三種演算法的搜尋過程動畫

@@ -75,6 +75,13 @@
     #go:active { transform: translateY(1px); }
     #swap { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px var(--sign-2); }
     #compare { grid-column: 1 / -1; background: var(--sign-2); color: #fff; font-weight: 700; }
+    #choices { grid-column: 1 / -1; background: transparent; color: #fff; font-weight: 700; box-shadow: inset 0 0 0 2px var(--sign-2); }
+    /* 所有選擇（Pareto 路線）：每條一個按鈕，選到的那條反白 */
+    .choices { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+    .choices button { width: 100%; text-align: left; background: var(--sign-2); color: #fff; font-size: .92rem; line-height: 1.5; }
+    .choices button[aria-pressed="true"] { background: #fff; color: var(--sign); }
+    .choices b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .choices small { display: block; opacity: .85; }
     .check { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; cursor: pointer; }
     .check input { width: 20px; height: 20px; accent-color: var(--orange); margin: 0 2px; }
 
@@ -209,6 +216,7 @@
         <div class="actions">
           <button id="go">開始導航</button>
           <button id="swap" aria-label="交換起點和終點" title="交換起點和終點">⇅ 交換</button>
+          <button id="choices">列出所有選擇（距離 vs 爬升）</button>
           <button id="compare">比較三種演算法</button>
         </div>
         <div id="result" aria-live="polite"></div>

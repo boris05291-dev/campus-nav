@@ -22,12 +22,12 @@
 - `data/map_data.json`：地點與道路資料（elevation 是海拔公尺、可不填，用來算坡度；x、y、path 是像素座標，當初對照 1560×839 的校園地圖描出來；stairs 標樓梯；floors 是各樓層單位；程式不使用背景圖，風景由 ui/scenery.py 自己畫）
 - `config.py`：顏色、字型、走路速度、坡度係數（Tobler 健行函數的 TOBLER_*）等常數
 - `core/graph.py`：CampusGraph 類別，讀 JSON、建鄰接表、算權重（含坡度 step_cost、A* 用的直線距離）
-- `core/pathfinder.py`：dijkstra、a_star、bellman_ford(graph, start, end, use_slope=False, counter=None) 回傳 (路線, 總花費)
-- `core/route.py`：plan_route 檢查輸入再找路線、route_via 途經點、build_stops 導航步驟、route_summary 距離與上下坡、compare_algorithms 比較三種演算法
+- `core/pathfinder.py`：dijkstra、a_star、bellman_ford(graph, start, end, use_slope=False, counter=None) 回傳 (路線, 總花費)；pareto_routes(graph, start, end, counter=None) 回傳距離和爬升的所有 Pareto 路線 [(路線, 距離, 爬升), ...]
+- `core/route.py`：plan_route 檢查輸入再找路線、route_via 途經點、build_stops 導航步驟、route_summary 距離與上下坡、pareto_summary 整理 Pareto 路線、compare_algorithms 比較三種演算法
 - `ui/app.py`、`ui/map_view.py`、`ui/side_panel.py`、`ui/scenery.py`：tkinter 視窗（ui 只負責顯示，計算都放在 core，core 不碰視窗）
 - `main.py`：程式入口
 - `tools/`：檢查資料用的小工具，導航程式不會用到。split_roads.py 把道路切成約 10 公尺一小段存成 data/road_pieces.json；copy_map_data.py 把地圖資料複製成 docs/map_data.js；make_report.py 把 README 轉成 report/ 的 Word 和 PDF（要有 Microsoft Word）；view_pieces.py 是把小段編號、坡度畫在地圖上的檢查畫面
-- `tests/`：unittest 測試（test_algorithms.py 測三種演算法與坡度；test_data.py 檢查地圖資料；test_web_pathfinder.py 比對網頁版和 Python 版的結果、常數和地圖資料（沒裝 Node.js 會跳過結果比對）；test_map.json 是 4 個點的小地圖）
+- `tests/`：unittest 測試（test_algorithms.py 測三種演算法與坡度；test_pareto.py 測 Pareto 路線（和暴力法比對，pareto_map.json 是 8 個點的小地圖）；test_data.py 檢查地圖資料；test_web_pathfinder.py 比對網頁版和 Python 版的結果、常數和地圖資料（沒裝 Node.js 會跳過結果比對）；test_map.json 是 4 個點的小地圖）
 - `docs/`：網頁版（index.html、app.js、pathfinder.js、map.js、animate.js，放在 GitHub Pages）；`docs/slides/` 是期末報告的互動簡報（index.html、slides.js），共用 docs/ 的 js。pathfinder.js 的演算法和坡度要和 Python 版一致（tests/test_web_pathfinder.py 會比對）；map.js 畫地圖、animate.js 播搜尋過程動畫，主頁和簡報共用。簡報第 7 頁的比較數字是照 README 第七章抄的，README 的數字改了要一起改。`docs/map_data.js` 由 `python tools/copy_map_data.py` 產生，改了 `data/map_data.json` 要執行一次（用 .js 而不是 .json，直接雙擊 HTML、沒網路也能用）
 - `README.md`：期末報告內容（正本），圖片放在 docs/images/。改了功能或數字（測試數量、地點數、比較結果）要同步更新 README，再執行 `python tools/make_report.py` 重新產生 `report/期末報告.docx`、`.pdf`
 
