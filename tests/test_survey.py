@@ -100,11 +100,23 @@ class TestSurveyMath(unittest.TestCase):
         rows = read_survey(path)
         self.assertEqual([row["id"] for row in rows], ["A", "A"])
         self.assertEqual(rows[1]["minute"] - rows[0]["minute"], 30)
-        lines[3][7] = "08:00"
-        with open(path, "w", encoding="utf-8-sig", newline="") as f:
-            csv.writer(f).writerows(lines)
-        with self.assertRaises(ValueError):
-            read_survey(path)
+        # 時間倒退、海拔是 nan 或 inf（float 會接受，但不是真的海拔），都要報錯
+        for column, value in [(7, "08:00"), (6, "nan"), (6, "inf")]:
+            bad = [list(line) for line in lines]
+            bad[3][column] = value
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                csv.writer(f).writerows(bad)
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    read_survey(path)
+
+    # 打錯的時間要報錯，不能變成奇怪的分鐘數（例如 09:99 會被算成 639）
+    def test_minutes_bad_format(self):
+        for text in ["09:99", "24:00", "9點41", "09:41:00", "", "-1:30"]:
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    to_minutes(text)
+        self.assertEqual(to_minutes(" 0:05 "), 5)
 
 
 class TestApply(unittest.TestCase):
@@ -139,3 +151,15 @@ class TestApply(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFetchElevation(unittest.TestCase):
+
+    # 海拔 API 回傳的筆數不對、或有 NaN，都要報錯；不然少一筆時後面的地點會整個錯位，算出看起來正常的錯海拔
+    def test_check_heights(self):
+        from tools.fetch_elevation import check_heights
+        self.assertEqual(check_heights([1.0, 2.0], 2, "srtm30"), [1.0, 2.0])
+        for heights in [[1.0], [1.0, 2.0, 3.0], [1.0, float("nan")]]:
+            with self.subTest(heights=heights):
+                with self.assertRaises(ValueError):
+                    check_heights(heights, 2, "srtm30")

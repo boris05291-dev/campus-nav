@@ -74,8 +74,9 @@ class App(tk.Tk):
         # 地圖會自動縮放（map_view.compute_scale），所以只要改畫布大小；20、100 是留給視窗邊框和工作列
         # 寬度用滿螢幕剩下的空間，高度照 config 原本的長寬比例算，地圖上下才不會空一大塊
         shape = config.MAP_HEIGHT / config.MAP_WIDTH
-        config.MAP_WIDTH = self.winfo_screenwidth() - config.PANEL_WIDTH - 20
-        config.MAP_HEIGHT = min(int(config.MAP_WIDTH * shape), self.winfo_screenheight() - 100)
+        # 剩下的空間太小時用最小值（視窗會比螢幕寬一點，但地圖還看得到，不會變成 0 或負的而出錯）
+        config.MAP_WIDTH = max(self.winfo_screenwidth() - config.PANEL_WIDTH - 20, config.MAP_MIN_WIDTH)
+        config.MAP_HEIGHT = max(min(int(config.MAP_WIDTH * shape), self.winfo_screenheight() - 100), config.MAP_MIN_HEIGHT)
 
     # 地圖資料裡有沒有任何地點填了高度；沒有的話，坡度功能沒有作用，面板會提醒
     def has_elevation(self):

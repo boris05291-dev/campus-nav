@@ -56,18 +56,39 @@ def get_json(url):
             time.sleep(2 ** attempt)
 
 
-# 查一批經緯度的海拔，回傳和 points 一樣長的清單
+# 檢查 API 回傳的海拔：筆數要和查的點數一樣、每個都是正常的數字
+# 為什麼：少一筆時，後面的點會整個錯位（第 2 個地點拿到第 1 個地點的格點），平滑時 zip 也不會報錯，
+# 算出來的海拔看起來正常、其實是錯的；NaN 混進去則會讓中位數、坡度都變成 NaN
+def check_heights(heights, count, source):
+    if len(heights) != count:
+        raise ValueError(f"{source} 回傳 {len(heights)} 筆海拔，但查了 {count} 個點")
+    for h in heights:
+        if not math.isfinite(h):
+            raise ValueError(f"{source} 回傳的海拔不是正常的數字：{h}")
+    return heights
+
+
+# 寫檔的安全作法：先寫到同一個資料夾的暫存檔，寫完再一口氣換掉正式檔案（os.replace）
+# 寫到一半當掉（斷電、硬碟滿了）時，正式檔案還是舊的完整版本，不會只剩半個檔案
+def write_text_safely(path, text):
+    temp_path = path + ".tmp"
+    with open(temp_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(temp_path, path)
+
+
+# 查一批經緯度的海拔，回傳和 points 一樣長的清單（筆數不對、或有不正常的數字就報錯）
 def fetch_batch(source, points):
     lats = ",".join(f"{lat:.6f}" for lat, lng in points)
     lngs = ",".join(f"{lng:.6f}" for lat, lng in points)
     if source == "copernicus90":
         data = get_json(f"https://api.open-meteo.com/v1/elevation?latitude={lats}&longitude={lngs}")
-        return [float(h) for h in data["elevation"]]
+        return check_heights([float(h) for h in data["elevation"]], len(points), source)
     dataset = {"srtm30": "srtm30m", "aster30": "aster30m"}[source]
     locations = "|".join(f"{lat:.6f},{lng:.6f}" for lat, lng in points)
     data = get_json(f"https://api.opentopodata.org/v1/{dataset}?locations={locations}&interpolation=bilinear")
     time.sleep(1.1)   # Open Topo Data 規定每秒最多查一次
-    return [float(r["elevation"]) for r in data["results"]]
+    return check_heights([float(r["elevation"]) for r in data["results"]], len(points), source)
 
 
 # 地點周圍 3×3 格點的經緯度
@@ -162,10 +183,8 @@ def main():
             },
             "places": sources,
         }
-        with open(SOURCES_PATH, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(saved, f, ensure_ascii=False, indent=1)
-            f.write("\n")
 
+    # 先把兩個檔案的新內容都算好、檢查完，才開始寫；中途出錯就兩個都不改，不會一個新一個舊
     heights, mean_spread, max_spread = choose_heights(sources)
     new_text = replace_heights(text, heights)
     # 換完再讀一次確認：JSON 沒壞、每個地點的海拔都換成功
@@ -173,8 +192,9 @@ def main():
     for node in check["nodes"]:
         if node["elevation"] != heights[node["id"]]:
             raise ValueError("海拔沒有換成功：" + node["id"])
-    with open(config.MAP_DATA_PATH, "w", encoding="utf-8", newline="\n") as f:
-        f.write(new_text)
+    if "--offline" not in sys.argv:
+        write_text_safely(SOURCES_PATH, json.dumps(saved, ensure_ascii=False, indent=1) + "\n")
+    write_text_safely(config.MAP_DATA_PATH, new_text)
     print(f"三個來源的差距：平均 {mean_spread:.1f} 公尺，最大 {max_spread:.1f} 公尺")
     print("已寫回 data/map_data.json，記得執行 python tools/copy_map_data.py")
 

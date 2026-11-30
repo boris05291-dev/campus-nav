@@ -33,8 +33,9 @@ function statusWriter(container) {
 }
 
 // 地點名稱：路口沒有名字，寫「路口」加上它的代號（例如「路口 jR1」），第 3 頁才分得出是哪一個
+// 這個名稱都是放進 innerHTML 顯示，所以先跳脫（escapeHtml 在 pathfinder.js）
 function placeName(id) {
-  return graph.places[id].type === "junction" ? "路口 " + id : shortName(graph, id);
+  return escapeHtml(graph.places[id].type === "junction" ? "路口 " + id : shortName(graph, id));
 }
 
 // 用某種演算法找 pair 的路線，回傳 {path, steps}（steps 是動畫要的搜尋過程）

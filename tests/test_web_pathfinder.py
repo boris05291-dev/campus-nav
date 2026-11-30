@@ -90,9 +90,39 @@ process.stdout.write(JSON.stringify(results));
 """
 
 
+# 讀 tests/bad_maps.json（和 Python 的 test_graph.py 共用），每張地圖丟給 buildGraph，
+# 印出 [正確的那張有沒有讀成功, 每張壞地圖的錯誤訊息（沒報錯就是 null）]
+NODE_BAD_MAPS_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var maps = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+function tryBuild(data) {
+  try { pf.buildGraph(data); return null; } catch (e) { return String(e.message); }
+}
+process.stdout.write(JSON.stringify([tryBuild(maps.ok), maps.bad.map(function (c) { return tryBuild(c[1]); })]));
+"""
+BAD_MAPS = os.path.join(os.path.dirname(__file__), "bad_maps.json")
+
+
 # GitHub 自動測試會設 REQUIRE_NODE：那裡一定要比對，找不到 Node.js 就讓測試失敗，不能悄悄跳過
 @unittest.skipUnless(shutil.which("node") or os.environ.get("REQUIRE_NODE"), "沒有安裝 Node.js，跳過網頁版的比對")
 class TestWebSameAsPython(unittest.TestCase):
+
+    # 格式錯誤的地圖，網頁版和 Python 版一樣都要報錯（規則要同步，不能只有一邊檢查）
+    def test_same_data_checks_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_BAD_MAPS_SCRIPT, os.path.abspath(PATHFINDER_JS), BAD_MAPS],
+            capture_output=True, check=True,
+        ).stdout
+        ok_error, errors = json.loads(output.decode("utf-8"))
+        self.assertIsNone(ok_error)
+        with open(BAD_MAPS, "r", encoding="utf-8") as f:
+            names = [name for name, data in json.load(f)["bad"]]
+        for name, error in zip(names, errors):
+            with self.subTest(name):
+                self.assertIsNotNone(error, "網頁版沒有擋掉：" + name)
+                # 要是我們自己寫的中文錯誤，不是程式當掉的英文錯誤（例如 Cannot read properties of undefined）
+                self.assertRegex(error, "[一-鿿]")
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
     def test_same_results_as_python(self):

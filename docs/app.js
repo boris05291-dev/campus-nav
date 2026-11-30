@@ -122,7 +122,7 @@ function showStatus(text, color) {
 // 顯示一行錯誤訊息
 function showError(message) {
   clearRoute();
-  resultBox.innerHTML = '<p class="error">' + message + "</p>";
+  resultBox.innerHTML = '<p class="error">' + escapeHtml(message) + "</p>";
 }
 
 // 檢查輸入框的選擇並找路線（plan_route）；有問題就顯示錯誤、回傳 null
@@ -174,7 +174,7 @@ function findRoute() {
       var turn = stop[2] === null ? "" : "<b>" + stop[2] + "</b>，";
       html += '<li class="leg">' + turn + arrow + " 走 " + stop[1] + " 公尺" + slopeNote(previous, stop[0], stop[1]) + "</li>";
     }
-    html += '<li class="stop">' + shortName(graph, stop[0]) + "</li>";
+    html += '<li class="stop">' + escapeHtml(shortName(graph, stop[0])) + "</li>";
   });
   resultBox.innerHTML = html + "</ol>";
 }
@@ -307,5 +307,5 @@ try {
     if (findPlace(graph, startInput.value) !== null && findPlace(graph, endInput.value) !== null) findRoute();
   });
 } catch (error) {
-  resultBox.innerHTML = '<p class="error">讀不到地圖資料：' + error + "</p>";
+  resultBox.innerHTML = '<p class="error">讀不到地圖資料：' + escapeHtml(error.message || error) + "</p>";
 }

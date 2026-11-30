@@ -18,8 +18,45 @@ var SLOPE = {
 var PARETO_DISTANCE_STEP = 1;
 var PARETO_CLIMB_STEP = 0.5;
 
+// 是不是「一般的數字」：型別是 number、不是 NaN 或無限大（對應 Python 的 is_number）
+function isNumber(value) {
+  return typeof value === "number" && isFinite(value);
+}
+
+// 地點的種類只能是這四種（和 Python 的 PLACE_TYPES 一樣）
+var PLACE_TYPES = ["building", "facility", "gate", "junction"];
+
+// 檢查一個地點的欄位，規則和 Python 的 check_node 一樣（tests/bad_maps.json 兩邊共用，壞資料兩邊都要報錯）
+function checkNode(node) {
+  var id = String(node.id);
+  if (typeof node.id !== "string" || node.id === "") throw new Error("地點的 id 要是文字：" + id);
+  if (typeof node.name !== "string" || node.name.trim() === "") throw new Error("地點 " + id + " 的 name 要是文字");
+  if (PLACE_TYPES.indexOf(node.type) < 0) throw new Error("地點 " + id + " 的 type 只能是 " + PLACE_TYPES.join("、") + "：" + node.type);
+  var floors = node.floors === undefined ? {} : node.floors;
+  var floorsOk = floors !== null && typeof floors === "object" && !Array.isArray(floors) &&
+    Object.keys(floors).every(function (f) {
+      return Array.isArray(floors[f]) && floors[f].every(function (u) { return typeof u === "string"; });
+    });
+  if (!floorsOk) throw new Error("地點 " + id + " 的 floors 要寫成 {\"1F\": [\"單位\", ...], ...}");
+  ["x", "y"].forEach(function (key) {
+    if (!isNumber(node[key])) throw new Error("地點 " + id + " 的 " + key + " 要是數字：" + node[key]);
+  });
+  [["elevation", -500, 9000], ["lat", -90, 90], ["lng", -180, 180]].forEach(function (rule) {
+    var value = node[rule[0]];
+    if (value !== undefined && value !== null && !(isNumber(value) && value >= rule[1] && value <= rule[2])) {
+      throw new Error("地點 " + id + " 的 " + rule[0] + " 要是 " + rule[1] + "～" + rule[2] + " 的數字：" + value);
+    }
+  });
+}
+
 // 讀進 JSON 資料，建立地點表和鄰接表（對應 Python 的 CampusGraph.load）
 function buildGraph(data) {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("地圖檔最外層要用 { } 包起來，裡面放 nodes 和 edges。");
+  }
+  if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+    throw new Error("地圖檔的 nodes 和 edges 都要是陣列（用 [ ] 包起來）。");
+  }
   var graph = {
     places: {},      // 地點 id -> {name, type, x, y, elevation, lat, lng, rooms}
     order: [],       // 地點 id 照 JSON 的順序排；JS 物件會把 "6" 這種數字 id 排到最前面，所以另外記
@@ -32,6 +69,7 @@ function buildGraph(data) {
   data.nodes.forEach(function (node) {
     // 同一個 id 出現兩次，後面的會蓋掉前面的，所以直接報錯（和 Python 版一樣）
     if (node.id in graph.places) throw new Error("地點 id 重複了：" + node.id);
+    checkNode(node);
     graph.places[node.id] = {
       name: node.name, type: node.type, x: node.x, y: node.y,
       elevation: node.elevation === undefined ? null : node.elevation,
@@ -55,8 +93,16 @@ function buildGraph(data) {
     if ((a + "|" + b) in graph.edgeLookup) {
       throw new Error("同兩個地點之間已經有一條路了，請在其中一條的中間加一個路口：" + a + " - " + b);
     }
-    if (typeof d !== "number" || !isFinite(d) || d < 0) {
-      throw new Error("道路距離要是不小於 0 的一般數字：" + a + " - " + b);
+    // 距離要大於 0：負的 Dijkstra 不能處理；0 公尺會讓 A* 的直線距離估計值高估（和 Python 版一樣）
+    if (!isNumber(d) || d <= 0) {
+      throw new Error("道路距離要是大於 0 的一般數字：" + a + " - " + b);
+    }
+    // 折線至少兩個 [x, y] 點；stairs 只能是 true 或 false，不然 "yes" 這種字也會被當成樓梯
+    var pathOk = e.path === undefined || e.path === null || (Array.isArray(e.path) && e.path.length >= 2 &&
+      e.path.every(function (p) { return Array.isArray(p) && p.length === 2 && isNumber(p[0]) && isNumber(p[1]); }));
+    if (!pathOk) throw new Error("道路的 path 要是至少兩個 [x, y] 點的陣列：" + a + " - " + b);
+    if (e.stairs !== undefined && typeof e.stairs !== "boolean") {
+      throw new Error("道路的 stairs 要寫 true 或 false：" + a + " - " + b);
     }
     var path = e.path || [[graph.places[a].x, graph.places[a].y], [graph.places[b].x, graph.places[b].y]];
     graph.adjacency[a].push([b, d]);
@@ -285,6 +331,14 @@ function edgePoints(graph, a, b) {
 // 去掉括號裡的長說明，例如「C 行政＆教學大樓（視覺特效…）」→「C 行政＆教學大樓」（對應 short_name）
 function shortName(graph, id) {
   return graph.places[id].name.split("（")[0];
+}
+
+// 把文字裡的 & < > " ' 換成 HTML 的寫法，放進 innerHTML 時才會當成文字顯示，不會被當成標籤或程式執行
+// 地點名稱、錯誤訊息這類「資料」放進 innerHTML 之前都要先經過它（現在的地圖資料是自己的，這是預防以後資料來源改變）
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
 }
 
 // 依照使用者打的文字推薦地點（路口不算），回傳排好順序的 id 清單（對應 graph.py 的 suggest）
@@ -564,6 +618,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
     suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes,
-    paretoRoutes: paretoRoutes, paretoSummary: paretoSummary
+    paretoRoutes: paretoRoutes, paretoSummary: paretoSummary, escapeHtml: escapeHtml
   };
 }

@@ -48,9 +48,24 @@ def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-# 檢查一個地點的數字欄位：x、y 一定要有；海拔、經緯度可以不填（None），有填就要是合理的數字
-def check_node_numbers(node):
+# 地點的種類只能是這四種（見 README「五、地圖資料」）
+PLACE_TYPES = ["building", "facility", "gate", "junction"]
+
+
+# 檢查一個地點的欄位：名稱、種類、樓層的格式，x、y 一定要是數字；海拔、經緯度可以不填（None），有填就要是合理的數字
+# 在讀檔時就全部檢查，錯誤才不會拖到搜尋、畫圖時才出現（例如 floors 寫成 null，搜尋時才當掉）
+def check_node(node):
     place_id = str(node["id"])
+    if not isinstance(node["id"], str) or node["id"] == "":
+        raise ValueError("地點的 id 要是文字：" + repr(node["id"]))
+    if not isinstance(node["name"], str) or node["name"].strip() == "":
+        raise ValueError("地點 " + place_id + " 的 name 要是文字")
+    if node["type"] not in PLACE_TYPES:
+        raise ValueError("地點 " + place_id + " 的 type 只能是 " + "、".join(PLACE_TYPES) + "：" + repr(node["type"]))
+    floors = node.get("floors", {})
+    if not isinstance(floors, dict) or not all(
+            isinstance(units, list) and all(isinstance(u, str) for u in units) for units in floors.values()):
+        raise ValueError("地點 " + place_id + " 的 floors 要寫成 {\"1F\": [\"單位\", ...], ...}")
     for key in ["x", "y"]:
         if not is_number(node[key]):
             raise ValueError("地點 " + place_id + " 的 " + key + " 要是數字：" + repr(node[key]))
@@ -92,7 +107,7 @@ class CampusGraph:
             # 同一個 id 出現兩次，後面的會默默蓋掉前面的，所以直接報錯
             if place_id in self.places:
                 raise ValueError("地點 id 重複了：" + str(place_id))
-            check_node_numbers(node)
+            check_node(node)
             self.places[place_id] = {
                 "name": node["name"],
                 "type": node["type"],
@@ -130,9 +145,10 @@ class CampusGraph:
         # 距離要是數字；JSON 裡寫成 "10"（有引號）會變成字串，下面比大小時會當掉；NaN、無限大也不行
         if not is_number(distance):
             raise ValueError("道路距離要是一般的數字（不要加引號）：" + a + " - " + b)
-        # Dijkstra 不能處理負的距離，所以在這裡擋掉
-        if distance < 0:
-            raise ValueError("道路距離不能是負數：" + a + " - " + b)
+        # 距離要大於 0：Dijkstra 不能處理負的距離；0 公尺也不行，因為兩個地點的經緯度不同時，
+        # A* 估計的直線距離會比 0 大，估計值就高估了，A* 可能找錯路（真的在同一個位置，就合併成一個地點）
+        if distance <= 0:
+            raise ValueError("道路距離要大於 0：" + a + " - " + b)
         # 折線至少要有兩個點、每個點是 [x, y]；不然畫圖、判斷轉彎時會當掉
         if path is not None and (not isinstance(path, list) or len(path) < 2 or
                                  not all(isinstance(p, list) and len(p) == 2 and is_number(p[0]) and is_number(p[1]) for p in path)):

@@ -11,6 +11,8 @@ from core.graph import CampusGraph
 
 # 測試地圖放在這個測試檔旁邊（和 test_pathfinder.py 共用）
 TEST_MAP = os.path.join(os.path.dirname(__file__), "test_map.json")
+# 格式錯誤的小地圖，網頁版的測試（test_web_pathfinder.py）也用同一份
+BAD_MAPS = os.path.join(os.path.dirname(__file__), "bad_maps.json")
 
 
 class TestCampusGraph(unittest.TestCase):
@@ -30,12 +32,13 @@ class TestCampusGraph(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.graph.add_road("不存在", "LIB", 5)
 
-    # 距離是負數要報錯（Dijkstra 不能處理負的距離）；0 公尺是可以的
-    def test_add_road_negative_distance(self):
-        with self.assertRaises(ValueError):
-            self.graph.add_road("LIB", "DORM", -1)
-        self.graph.add_road("LIB", "DORM", 0)
-        self.assertEqual(self.graph.distance_between("LIB", "DORM"), 0)
+    # 距離是負數或 0 都要報錯：Dijkstra 不能處理負的距離；
+    # 0 公尺的路會讓 A* 的估計值（直線距離）比真正的花費大，A* 可能找錯路
+    def test_add_road_negative_or_zero_distance(self):
+        for distance in [-1, 0]:
+            with self.subTest(distance=distance):
+                with self.assertRaises(ValueError):
+                    self.graph.add_road("LIB", "DORM", distance)
 
     # 距離不是數字（JSON 裡寫成 "10"）要報中文的 ValueError，不是讓程式當掉
     def test_add_road_distance_not_number(self):
@@ -111,25 +114,29 @@ class TestCampusGraph(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.graph.add_road("LIB", "DORM", 5, None, "yes")
 
-    # 用不完整或錯誤的地圖 JSON 建 CampusGraph，要報 ValueError（中文原因），不是讓程式當掉或默默接受
+    # 用格式錯誤的地圖 JSON 建 CampusGraph，要報 ValueError（中文原因），不是讓程式當掉或默默接受
+    # 錯誤的例子放在 bad_maps.json（和網頁版共用）；NaN、無限大不能寫進 JSON 給網頁版讀，所以在這裡另外加
+    # 也確認 bad_maps.json 裡正確的那張（ok）讀得進來，才知道報錯是因為那一個錯誤，不是底稿本身就錯
     def test_load_bad_data(self):
-        node = {"id": "A", "name": "A", "type": "building", "x": 0, "y": 0}
-        cases = {
-            "nodes 不是陣列": {"nodes": {}, "edges": []},
-            "id 重複": {"nodes": [node, dict(node)], "edges": []},
-            "座標是字串": {"nodes": [dict(node, x="0")], "edges": []},
-            "海拔是 NaN": {"nodes": [dict(node, elevation=float("nan"))], "edges": []},
-            "緯度超出範圍": {"nodes": [dict(node, lat=95, lng=120)], "edges": []},
-        }
+        with open(BAD_MAPS, "r", encoding="utf-8") as f:
+            maps = json.load(f)
+        nan_map = json.loads(json.dumps(maps["ok"]))
+        nan_map["nodes"][0]["elevation"] = float("nan")
+        inf_map = json.loads(json.dumps(maps["ok"]))
+        inf_map["edges"][0]["distance_m"] = float("inf")
+        cases = maps["bad"] + [["海拔是 NaN", nan_map], ["距離是無限大", inf_map]]
         folder = tempfile.mkdtemp()
-        bad_map = os.path.join(folder, "bad_map.json")
-        for name, data in cases.items():
+        path = os.path.join(folder, "map.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(maps["ok"], f)
+        CampusGraph(path)
+        for name, data in cases:
             with self.subTest(name):
-                with open(bad_map, "w", encoding="utf-8") as f:
+                with open(path, "w", encoding="utf-8") as f:
                     json.dump(data, f)
                 with self.assertRaises(ValueError):
-                    CampusGraph(bad_map)
-        os.remove(bad_map)
+                    CampusGraph(path)
+        os.remove(path)
         os.rmdir(folder)
 
     # 只有緯度、沒有經度時，直線距離當作不知道（0），不能因為讀不到 lng 而當掉

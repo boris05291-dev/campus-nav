@@ -1,0 +1,799 @@
+{
+ "說明": "格式錯誤的小地圖。每一筆 [名稱, 地圖資料]，Python（tests/test_graph.py）和網頁版（tests/test_web_pathfinder.py）讀到都要報錯。NaN、無限大不能寫在 JSON 裡（網頁版的 JSON.parse 不接受），由 test_graph.py 另外測。",
+ "ok": {
+  "nodes": [
+   {
+    "id": "A",
+    "name": "A 棟",
+    "type": "building",
+    "x": 0,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.4,
+    "elevation": 100
+   },
+   {
+    "id": "B",
+    "name": "B 棟",
+    "type": "building",
+    "x": 10,
+    "y": 0,
+    "lat": 22.9,
+    "lng": 120.41,
+    "elevation": 101
+   }
+  ],
+  "edges": [
+   {
+    "from": "A",
+    "to": "B",
+    "distance_m": 1000
+   }
+  ]
+ },
+ "bad": [
+  [
+   "nodes 不是陣列",
+   {
+    "nodes": {},
+    "edges": []
+   }
+  ],
+  [
+   "edges 不是陣列",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": {}
+   }
+  ],
+  [
+   "id 重複",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     }
+    ],
+    "edges": []
+   }
+  ],
+  [
+   "id 不是文字",
+   {
+    "nodes": [
+     {
+      "id": 5,
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": []
+   }
+  ],
+  [
+   "name 不是文字",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": null,
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "type 不是四種之一",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "house",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "floors 是 null",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100,
+      "floors": null
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "floors 的單位不是文字陣列",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100,
+      "floors": {
+       "1F": "學餐"
+      }
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "x 是字串",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": "0",
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "y 是 null",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": null,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "海拔是字串",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": "100"
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "緯度超出範圍",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 95,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "經度超出範圍",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 200,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "道路連到不存在的地點",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "Z",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "道路兩端是同一個地點",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "A",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "同兩點兩條路",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000
+     },
+     {
+      "from": "B",
+      "to": "A",
+      "distance_m": 1000
+     }
+    ]
+   }
+  ],
+  [
+   "距離是 0",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 0
+     }
+    ]
+   }
+  ],
+  [
+   "距離是負數",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": -1
+     }
+    ]
+   }
+  ],
+  [
+   "距離是字串",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": "10"
+     }
+    ]
+   }
+  ],
+  [
+   "距離是 true",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": true
+     }
+    ]
+   }
+  ],
+  [
+   "折線只有一個點",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000,
+      "path": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "折線的點格式不對",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000,
+      "path": [
+       [
+        0,
+        0
+       ],
+       [
+        "10",
+        0
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   "stairs 不是 true/false",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000,
+      "stairs": "yes"
+     }
+    ]
+   }
+  ]
+ ]
+}
