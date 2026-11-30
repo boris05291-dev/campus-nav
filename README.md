@@ -100,7 +100,8 @@ campus-nav/
 ├── data/
 │   ├── map_data.json    地點（nodes）與道路（edges）資料
 │   ├── road_pieces.json 道路切成約 10 公尺一小段的資料（tools/ 產生，導航程式不用）
-│   └── elevation_sources.json 三個地形資料來源查到的海拔（tools/fetch_elevation.py 產生）
+│   ├── elevation_sources.json 三個地形資料來源查到的海拔（tools/fetch_elevation.py 產生）
+│   └── field_survey.csv 實地量測表（Excel 打得開，量完填進去，tools/check_survey.py 讀它）
 ├── core/                計算的部分
 │   ├── graph.py         CampusGraph 類別：讀 JSON、建鄰接表、算每段路的花費（含坡度）、搜尋地點
 │   ├── pathfinder.py    三種演算法：dijkstra、a_star、bellman_ford；多目標的 pareto_routes
@@ -116,9 +117,10 @@ campus-nav/
 │   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js
 │   ├── fetch_elevation.py 向三個地形資料來源查海拔、平滑、取中位數，寫回 map_data.json
 │   ├── benchmark.py     規模實驗：校園、10 公尺小段、方格地圖上比較三種演算法，畫 docs/images/benchmark.svg
+│   ├── check_survey.py  讀實地量測表，修正氣壓漂移、歸零，算各來源的誤差；--apply 把量測值寫回地圖
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
-├── tests/               unittest 測試（共 95 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖
+├── tests/               unittest 測試（共 103 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -559,7 +561,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **95 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **103 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -568,9 +570,10 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | `test_algorithms.py` | 三種演算法在真正的地圖上任兩點距離都一樣；最省力模式和途經點下三種的花費也一樣；A\* 檢查的道路不比 Dijkstra 多；坡度計算與最省力路線 |
 | `test_pareto.py` | Pareto 路線：兩兩互不支配；距離最小的那條 = Dijkstra 最短距離、爬升最小的那條 = 用爬升當權重的 Dijkstra；在兩張小地圖上和「列出所有簡單路徑」的暴力法結果一樣；起點等於終點、走不到、打錯字 |
 | `test_benchmark.py` | 規模實驗用的地圖：方格地圖和 10 公尺小段地圖上三種演算法的花費一樣；A\* 的估計值可採納、一致；最小平方法和標準差算得對 |
+| `test_survey.py` | 實地量測表的欄位、BOM、要量的點都在、回到起點；氣壓漂移修正和歸零（用知道答案的假資料）；`--apply` 只換量到的地點的海拔（在暫存的複本上測） |
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
-| `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數、三個來源差距不超過 35 公尺 |
+| `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺 |
 | `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖、`pareto_map.json` 是 8 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
@@ -590,7 +593,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 |------------|----------|------|
 | 1. 數學方面的不足 | 「六、演算法說明」加入圖的正式定義、Dijkstra 正確性證明、A\* 估計值的一致性證明、Bellman-Ford 輪數的歸納法證明、三種演算法的時間複雜度、haversine 公式、坡度花費的公式（已改成 Tobler，見下一列） | 完成 |
 | 2. 資料的不準確性 | 海拔改用三個來源（Copernicus 90 m、SRTM 30 m、ASTER 30 m）平滑後取中位數；用統計量化誤差：海拔約 ±5 公尺、坡度約 ±5～7%，並推導出誤差的相關係數約 0.83（見「五、地圖資料」） | 完成 |
-| 2. 資料的不準確性 | 實地量測：到校園用手機量重點路段的海拔，和衛星資料比對 | 進行中 |
+| 2. 資料的不準確性 | 實地量測：用手機氣壓計量 17 個地點（最陡、三個來源差最多的 13 個，加 4 個平坦的對照點），排成一圈約 1.7 公里、一小時內走完、回到起點；`tools/check_survey.py` 做漂移修正和歸零，算出每個來源的 RMSE 和道路坡度的差，確認後用 `--apply` 把量測值換進地圖（量測表 `data/field_survey.csv`，作法見 `docs/agents/實地量測說明.md`） | 量測表和工具完成，等實地量測 |
 | 2. 坡度公式太隨意 | 換成有實驗數據支持、連續的 Tobler 健行函數，證明花費為正、連續，最省力坡度是 −5%（見「六、5. 坡度」、`docs/adr/0001-坡度改用Tobler健行函數.md`） | 完成 |
 | 3. Dijkstra 太簡單、不適合比較 | 新增「多目標（Pareto）路線」：同時考慮距離和爬升，用 Martins 標籤設定法列出所有不被其他路線兩項都贏過的路線，附正確性證明、複雜度和「加權和找不到」的校園實例（見「二、3.」「六、6.」、`docs/adr/0002-多目標路線選Pareto.md`） | 完成 |
 | 3. Dijkstra 太簡單、不適合比較 | 規模實驗：10 公尺小段的校園圖（540 點）和方格地圖（100 到約 10 萬點），統計平均、標準差、95% 信賴區間，用最小平方法擬合 log-log 斜率（Dijkstra 1.00、A\* 0.96、Bellman-Ford 1.49），和理論複雜度對照（見「七、規模實驗」、`tools/benchmark.py`） | 完成 |
@@ -605,7 +608,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 十一、未來可以改進的地方
 
-- 實際走一遍校園，量測最陡、最不確定的路段（I、J 棟附近），修正海拔和坡度
+- 實際走一遍校園量海拔（量測表和比對工具已經準備好，見「九、第二次建議」），量完後依結果更新海拔、坡度和本報告的數字
 - 標示無障礙坡道，提供輪椅或推車可以走的路線（避開已經標好的樓梯）
 - 加入室內路線（建築物裡的樓層和電梯）
 

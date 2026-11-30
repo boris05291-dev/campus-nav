@@ -106,12 +106,13 @@ def median(values):
 
 # 算出每個地點的新海拔（三個來源的中位數），回傳 ({地點 id: 新海拔}, 平均差距, 最大差距)
 # 差距 = 三個來源裡最大值 − 最小值，代表「這個地點的海拔大概有多不確定」
+# 有實地量測（"survey" 欄位，tools/check_survey.py --apply 寫的）的地點，用量測值，不用中位數
 def choose_heights(sources):
     heights = {}
     spreads = []
     for place_id, values in sources.items():
         three = [values[s] for s in SOURCE_NAMES]
-        heights[place_id] = median(three)
+        heights[place_id] = values.get("survey", median(three))
         spreads.append(max(three) - min(three))
     return heights, sum(spreads) / len(spreads), max(spreads)
 
@@ -143,6 +144,13 @@ def main():
             sources = json.load(f)["places"]
     else:
         sources = fetch_all(data["nodes"])
+        # 重新查衛星資料時，保留之前的實地量測值（不然會被蓋掉）
+        if os.path.exists(SOURCES_PATH):
+            with open(SOURCES_PATH, "r", encoding="utf-8") as f:
+                old = json.load(f)["places"]
+            for place_id, values in old.items():
+                if "survey" in values and place_id in sources:
+                    sources[place_id]["survey"] = values["survey"]
         saved = {
             "說明": "每個地點在三個地形資料來源查到的海拔（公尺）。由 tools/fetch_elevation.py 產生。"
                     "沒有後綴的是周圍 3×3 點（間隔 30 公尺）用 1-2-1 權重平滑後的值；_center 是只查正中間一點的值。"

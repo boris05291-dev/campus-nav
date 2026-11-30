@@ -118,17 +118,18 @@ class TestMapData(unittest.TestCase):
                 self.assertGreater(place["elevation"], 50)
                 self.assertLess(place["elevation"], 250)
 
-    # map_data.json 的海拔要等於 data/elevation_sources.json 三個來源的中位數
-    # （手動改了海拔卻沒改來源，或來源重查了卻沒寫回，這個測試會失敗；
-    #  以後用實地量測的值取代時，要一起改這個測試）
+    # map_data.json 的海拔：有實地量測（"survey" 欄位，tools/check_survey.py --apply 寫的）的地點要等於量測值，
+    # 其他地點要等於 data/elevation_sources.json 三個來源的中位數
+    # （手動改了海拔卻沒改來源，或來源重查了卻沒寫回，這個測試會失敗）
     def test_elevation_is_median_of_sources(self):
         with open(ELEVATION_SOURCES_PATH, "r", encoding="utf-8") as f:
             sources = json.load(f)["places"]
         self.assertEqual(set(sources), set(self.graph.places))
         for place_id, values in sources.items():
             three = sorted([values["copernicus90"], values["srtm30"], values["aster30"]])
+            expected = values.get("survey", three[1])
             with self.subTest(place=place_id):
-                self.assertEqual(self.graph.places[place_id]["elevation"], three[1])
+                self.assertEqual(self.graph.places[place_id]["elevation"], expected)
 
     # 三個來源差太多（超過 MAX_SOURCE_SPREAD 公尺），代表某個來源查錯了，或經緯度打錯跑到別的地方
     def test_elevation_sources_agree(self):
