@@ -1,6 +1,6 @@
 // 由 tools/copy_map_data.py 從 data/map_data.json 產生，不要直接改這個檔案
 var MAP_DATA = {
-  "說明": "x、y 和 path 都是像素座標（地點當初對照 1560x839 的校園地圖描出來），程式用它們畫道路和判斷方向。path 是沿著道路的折線。2026-11-23 道路依照 OpenStreetMap 重建：每個地點接到最近的真實道路，OpenStreetMap 沒畫的校內步道保留原本的；distance_m 用經緯度沿著折線計算。elevation 是海拔（公尺），地點的海拔用經緯度向 Open-Meteo 查 Copernicus 90 公尺解析度地形資料，再和周圍約 45 公尺的 8 個點加權平均讓坡度平滑；重建時新增的路口，海拔用附近 4 個點照距離加權平均估計。都只是估計值，實際走一遍覺得不對可以直接改。type=junction 是路口，下拉選單可以不顯示。floors 是各樓層的單位（照行政地圖抄的，可不填）。道路可以加 \"stairs\": true 表示這段是樓梯（2026-11-24 依實地確認標記），找最省力路線和算步行時間會用樓梯的規則，地圖上畫成虛線。",
+  "說明": "x、y 和 path 都是像素座標（地點當初對照 1560x839 的校園地圖描出來），程式用它們畫道路和判斷方向。path 是沿著道路的折線。2026-11-23 道路依照 OpenStreetMap 重建：每個地點接到最近的真實道路，OpenStreetMap 沒畫的校內步道保留原本的；distance_m 用經緯度沿著折線計算。elevation 是海拔（公尺），2026-11-30 改成三個地形資料來源交叉比對：Copernicus 90 公尺、SRTM 30 公尺、ASTER 30 公尺，每個來源都在地點周圍 3×3 點（間隔 30 公尺）用 1-2-1 權重平滑，再取三個來源的中位數（由 tools/fetch_elevation.py 產生，各來源的值在 data/elevation_sources.json）。三個來源平均相差約 9 公尺，都只是估計值，實際走一遍覺得不對可以直接改。type=junction 是路口，下拉選單可以不顯示。floors 是各樓層的單位（照行政地圖抄的，可不填）。道路可以加 \"stairs\": true 表示這段是樓梯（2026-11-24 依實地確認標記），找最省力路線和算步行時間會用樓梯的規則，地圖上畫成虛線。",
   "nodes": [
     {
       "id": "A",
@@ -10,7 +10,7 @@ var MAP_DATA = {
       "y": 175,
       "lat": 22.903408,
       "lng": 120.466324,
-      "elevation": 149.9
+      "elevation": 141.7
     },
     {
       "id": "B",
@@ -20,7 +20,7 @@ var MAP_DATA = {
       "y": 172,
       "lat": 22.903852,
       "lng": 120.466364,
-      "elevation": 141.7
+      "elevation": 141.8
     },
     {
       "id": "C",
@@ -46,7 +46,7 @@ var MAP_DATA = {
       "y": 255,
       "lat": 22.905122,
       "lng": 120.467168,
-      "elevation": 126.2,
+      "elevation": 131.4,
       "floors": {
         "2F（同 C 棟 3F）": ["博雅", "服經"],
         "3F（同 C 棟 4F）": ["時尚"]
@@ -60,7 +60,7 @@ var MAP_DATA = {
       "y": 335,
       "lat": 22.903171,
       "lng": 120.467498,
-      "elevation": 124.2,
+      "elevation": 121.0,
       "floors": {
         "2F": ["金融"],
         "4F": ["休產"],
@@ -75,7 +75,7 @@ var MAP_DATA = {
       "y": 148,
       "lat": 22.905167,
       "lng": 120.466367,
-      "elevation": 136.2
+      "elevation": 135.6
     },
     {
       "id": "I",
@@ -85,7 +85,7 @@ var MAP_DATA = {
       "y": 100,
       "lat": 22.905649,
       "lng": 120.466072,
-      "elevation": 137.0,
+      "elevation": 139.3,
       "floors": {
         "3F": ["國貿", "會計"],
         "4F": ["國企", "行銷"]
@@ -99,7 +99,7 @@ var MAP_DATA = {
       "y": 150,
       "lat": 22.903067,
       "lng": 120.466088,
-      "elevation": 155.6,
+      "elevation": 147.6,
       "floors": {
         "1F": ["圖書館"],
         "2F": ["資通", "資設"],
@@ -115,7 +115,7 @@ var MAP_DATA = {
       "y": 118,
       "lat": 22.904498,
       "lng": 120.466047,
-      "elevation": 139.4,
+      "elevation": 142.2,
       "floors": {
         "1F": ["學餐"],
         "2F": ["學餐"],
@@ -130,7 +130,7 @@ var MAP_DATA = {
       "y": 300,
       "lat": 22.907055,
       "lng": 120.467777,
-      "elevation": 100.5
+      "elevation": 93.6
     },
     {
       "id": "M",
@@ -140,7 +140,7 @@ var MAP_DATA = {
       "y": 215,
       "lat": 22.90729,
       "lng": 120.467169,
-      "elevation": 104.5
+      "elevation": 102.4
     },
     {
       "id": "Nd",
@@ -150,7 +150,7 @@ var MAP_DATA = {
       "y": 240,
       "lat": 22.907966,
       "lng": 120.467452,
-      "elevation": 107.0
+      "elevation": 94.2
     },
     {
       "id": "P1",
@@ -160,7 +160,7 @@ var MAP_DATA = {
       "y": 470,
       "lat": 22.905487,
       "lng": 120.468841,
-      "elevation": 111.0
+      "elevation": 112.0
     },
     {
       "id": "P2",
@@ -170,7 +170,7 @@ var MAP_DATA = {
       "y": 387,
       "lat": 22.905861,
       "lng": 120.468267,
-      "elevation": 112.5
+      "elevation": 110.8
     },
     {
       "id": "P3",
@@ -180,7 +180,7 @@ var MAP_DATA = {
       "y": 390,
       "lat": 22.904158,
       "lng": 120.468052,
-      "elevation": 126.8
+      "elevation": 119.3
     },
     {
       "id": "P4",
@@ -190,7 +190,7 @@ var MAP_DATA = {
       "y": 425,
       "lat": 22.903546,
       "lng": 120.46823,
-      "elevation": 124.4
+      "elevation": 116.4
     },
     {
       "id": "P5",
@@ -200,7 +200,7 @@ var MAP_DATA = {
       "y": 315,
       "lat": 22.903702,
       "lng": 120.467422,
-      "elevation": 132.2
+      "elevation": 120.6
     },
     {
       "id": "P6",
@@ -210,7 +210,7 @@ var MAP_DATA = {
       "y": 300,
       "lat": 22.902626,
       "lng": 120.467158,
-      "elevation": 127.0,
+      "elevation": 129.5,
       "floors": {
         "B1": ["體育室"],
         "1F": ["體育館"]
@@ -224,7 +224,7 @@ var MAP_DATA = {
       "y": 193,
       "lat": 22.90398,
       "lng": 120.46654,
-      "elevation": 139.7
+      "elevation": 140.1
     },
     {
       "id": "P8",
@@ -234,7 +234,7 @@ var MAP_DATA = {
       "y": 195,
       "lat": 22.90489,
       "lng": 120.466683,
-      "elevation": 135.4
+      "elevation": 132.3
     },
     {
       "id": "P9",
@@ -244,7 +244,7 @@ var MAP_DATA = {
       "y": 220,
       "lat": 22.905406,
       "lng": 120.466943,
-      "elevation": 127.3
+      "elevation": 128.4
     },
     {
       "id": "P10",
@@ -254,7 +254,7 @@ var MAP_DATA = {
       "y": 222,
       "lat": 22.905684,
       "lng": 120.466997,
-      "elevation": 123.0
+      "elevation": 122.1
     },
     {
       "id": "P11",
@@ -264,7 +264,7 @@ var MAP_DATA = {
       "y": 188,
       "lat": 22.905791,
       "lng": 120.466756,
-      "elevation": 126.5
+      "elevation": 122.4
     },
     {
       "id": "P12",
@@ -274,7 +274,7 @@ var MAP_DATA = {
       "y": 158,
       "lat": 22.905894,
       "lng": 120.466544,
-      "elevation": 129.7
+      "elevation": 122.5
     },
     {
       "id": "P13",
@@ -284,7 +284,7 @@ var MAP_DATA = {
       "y": 200,
       "lat": 22.906571,
       "lng": 120.466955,
-      "elevation": 117.2
+      "elevation": 107.8
     },
     {
       "id": "P14",
@@ -294,7 +294,7 @@ var MAP_DATA = {
       "y": 614,
       "lat": 22.904286,
       "lng": 120.469759,
-      "elevation": 118.0
+      "elevation": 120.0
     },
     {
       "id": "P15",
@@ -304,7 +304,7 @@ var MAP_DATA = {
       "y": 648,
       "lat": 22.902971,
       "lng": 120.469832,
-      "elevation": 127.0
+      "elevation": 128.2
     },
     {
       "id": "P16",
@@ -314,7 +314,7 @@ var MAP_DATA = {
       "y": 307,
       "lat": 22.905806,
       "lng": 120.467655,
-      "elevation": 120.2
+      "elevation": 120.0
     },
     {
       "id": "lakeM",
@@ -324,7 +324,7 @@ var MAP_DATA = {
       "y": 352,
       "lat": 22.90784,
       "lng": 120.468279,
-      "elevation": 99.6
+      "elevation": 93.0
     },
     {
       "id": "lakeY",
@@ -334,7 +334,7 @@ var MAP_DATA = {
       "y": 395,
       "lat": 22.902354,
       "lng": 120.467837,
-      "elevation": 124.4
+      "elevation": 118.5
     },
     {
       "id": "gateN",
@@ -344,7 +344,7 @@ var MAP_DATA = {
       "y": 205,
       "lat": 22.909681,
       "lng": 120.467426,
-      "elevation": 81.8
+      "elevation": 85.0
     },
     {
       "id": "gateS",
@@ -354,7 +354,7 @@ var MAP_DATA = {
       "y": 585,
       "lat": 22.907712,
       "lng": 120.470018,
-      "elevation": 94.8
+      "elevation": 103.4
     },
     {
       "id": "jR1",
@@ -364,7 +364,7 @@ var MAP_DATA = {
       "y": 198,
       "lat": 22.902615,
       "lng": 120.466385,
-      "elevation": 143.4
+      "elevation": 138.9
     },
     {
       "id": "jR2",
@@ -374,7 +374,7 @@ var MAP_DATA = {
       "y": 192,
       "lat": 22.903079,
       "lng": 120.466407,
-      "elevation": 148.4
+      "elevation": 140.1
     },
     {
       "id": "jR3",
@@ -384,7 +384,7 @@ var MAP_DATA = {
       "y": 207,
       "lat": 22.903743,
       "lng": 120.466609,
-      "elevation": 140.8
+      "elevation": 138.8
     },
     {
       "id": "jR4",
@@ -394,7 +394,7 @@ var MAP_DATA = {
       "y": 354,
       "lat": 22.904143,
       "lng": 120.467774,
-      "elevation": 126.9
+      "elevation": 121.1
     },
     {
       "id": "jR5",
@@ -404,7 +404,7 @@ var MAP_DATA = {
       "y": 354,
       "lat": 22.904204,
       "lng": 120.467788,
-      "elevation": 126.9
+      "elevation": 121.4
     },
     {
       "id": "jR6",
@@ -414,7 +414,7 @@ var MAP_DATA = {
       "y": 193,
       "lat": 22.904387,
       "lng": 120.466593,
-      "elevation": 138.7
+      "elevation": 137.6
     },
     {
       "id": "jR7",
@@ -424,7 +424,7 @@ var MAP_DATA = {
       "y": 129,
       "lat": 22.90605,
       "lng": 120.466345,
-      "elevation": 132.9
+      "elevation": 122.8
     },
     {
       "id": "jSE",
@@ -434,7 +434,7 @@ var MAP_DATA = {
       "y": 530,
       "lat": 22.907362,
       "lng": 120.469555,
-      "elevation": 97.9
+      "elevation": 103.8
     },
     {
       "id": "jR9",
@@ -444,7 +444,7 @@ var MAP_DATA = {
       "y": 260,
       "lat": 22.902857,
       "lng": 120.466891,
-      "elevation": 137.0
+      "elevation": 132.2
     },
     {
       "id": "jR10",
@@ -454,7 +454,7 @@ var MAP_DATA = {
       "y": 186,
       "lat": 22.903366,
       "lng": 120.466405,
-      "elevation": 149.7
+      "elevation": 139.9
     },
     {
       "id": "jR11",
@@ -464,7 +464,7 @@ var MAP_DATA = {
       "y": 249,
       "lat": 22.905324,
       "lng": 120.467151,
-      "elevation": 125.1
+      "elevation": 130.1
     },
     {
       "id": "jR12",
@@ -474,7 +474,7 @@ var MAP_DATA = {
       "y": 284,
       "lat": 22.904468,
       "lng": 120.467297,
-      "elevation": 130.6
+      "elevation": 130.7
     },
     {
       "id": "jR13",
@@ -484,7 +484,7 @@ var MAP_DATA = {
       "y": 531,
       "lat": 22.90466,
       "lng": 120.469185,
-      "elevation": 115.8
+      "elevation": 120.4
     },
     {
       "id": "jD",
@@ -494,7 +494,7 @@ var MAP_DATA = {
       "y": 535,
       "lat": 22.904409,
       "lng": 120.46918,
-      "elevation": 116.4
+      "elevation": 120.4
     },
     {
       "id": "jR14",
@@ -504,7 +504,7 @@ var MAP_DATA = {
       "y": 614,
       "lat": 22.904253,
       "lng": 120.469755,
-      "elevation": 118.0
+      "elevation": 120.0
     },
     {
       "id": "jR15",
@@ -514,7 +514,7 @@ var MAP_DATA = {
       "y": 409,
       "lat": 22.904275,
       "lng": 120.468212,
-      "elevation": 126.5
+      "elevation": 119.0
     },
     {
       "id": "jR16",
@@ -524,7 +524,7 @@ var MAP_DATA = {
       "y": 289,
       "lat": 22.904591,
       "lng": 120.46735,
-      "elevation": 129.9
+      "elevation": 130.8
     },
     {
       "id": "jR17",
@@ -534,7 +534,7 @@ var MAP_DATA = {
       "y": 204,
       "lat": 22.904143,
       "lng": 120.466648,
-      "elevation": 138.4
+      "elevation": 139.4
     },
     {
       "id": "jR18",
@@ -544,7 +544,7 @@ var MAP_DATA = {
       "y": 258,
       "lat": 22.903993,
       "lng": 120.467031,
-      "elevation": 134.7
+      "elevation": 131.6
     },
     {
       "id": "jR19",
@@ -554,7 +554,7 @@ var MAP_DATA = {
       "y": 250,
       "lat": 22.90396,
       "lng": 120.466968,
-      "elevation": 136.4
+      "elevation": 133.3
     },
     {
       "id": "jR20",
@@ -564,7 +564,7 @@ var MAP_DATA = {
       "y": 207,
       "lat": 22.904085,
       "lng": 120.466662,
-      "elevation": 138.6
+      "elevation": 138.9
     },
     {
       "id": "jR21",
@@ -574,7 +574,7 @@ var MAP_DATA = {
       "y": 308,
       "lat": 22.903322,
       "lng": 120.467318,
-      "elevation": 130.6
+      "elevation": 121.9
     },
     {
       "id": "jR22",
@@ -584,7 +584,7 @@ var MAP_DATA = {
       "y": 379,
       "lat": 22.904339,
       "lng": 120.467993,
-      "elevation": 126.8
+      "elevation": 119.9
     },
     {
       "id": "jR23",
@@ -604,7 +604,7 @@ var MAP_DATA = {
       "y": 565,
       "lat": 22.90724,
       "lng": 120.469804,
-      "elevation": 99.7
+      "elevation": 107.5
     },
     {
       "id": "jR25",
@@ -614,7 +614,7 @@ var MAP_DATA = {
       "y": 232,
       "lat": 22.908534,
       "lng": 120.46747,
-      "elevation": 105.9
+      "elevation": 91.8
     },
     {
       "id": "j13",
@@ -624,7 +624,7 @@ var MAP_DATA = {
       "y": 167,
       "lat": 22.906711,
       "lng": 120.466726,
-      "elevation": 121.5
+      "elevation": 111.8
     },
     {
       "id": "j15",
@@ -634,7 +634,7 @@ var MAP_DATA = {
       "y": 650,
       "lat": 22.903249,
       "lng": 120.469886,
-      "elevation": 127.0
+      "elevation": 125.4
     },
     {
       "id": "jLoopE",
@@ -654,7 +654,7 @@ var MAP_DATA = {
       "y": 254,
       "lat": 22.905576,
       "lng": 120.467223,
-      "elevation": 121.1
+      "elevation": 124.8
     },
     {
       "id": "jS1",
@@ -664,7 +664,7 @@ var MAP_DATA = {
       "y": 563,
       "lat": 22.903599,
       "lng": 120.469278,
-      "elevation": 123.7
+      "elevation": 121.6
     },
     {
       "id": "jR28",
@@ -674,7 +674,7 @@ var MAP_DATA = {
       "y": 534,
       "lat": 22.904884,
       "lng": 120.469243,
-      "elevation": 113.9
+      "elevation": 118.1
     },
     {
       "id": "jR29",
@@ -684,7 +684,7 @@ var MAP_DATA = {
       "y": 362,
       "lat": 22.903994,
       "lng": 120.46782,
-      "elevation": 126.6
+      "elevation": 118.9
     },
     {
       "id": "jR30",
@@ -694,7 +694,7 @@ var MAP_DATA = {
       "y": 368,
       "lat": 22.903686,
       "lng": 120.467818,
-      "elevation": 127.6
+      "elevation": 118.2
     },
     {
       "id": "jR31",
@@ -704,7 +704,7 @@ var MAP_DATA = {
       "y": 323,
       "lat": 22.903661,
       "lng": 120.467478,
-      "elevation": 132.1
+      "elevation": 119.5
     },
     {
       "id": "jR32",
@@ -714,7 +714,7 @@ var MAP_DATA = {
       "y": 269,
       "lat": 22.902907,
       "lng": 120.466964,
-      "elevation": 135.6
+      "elevation": 130.0
     },
     {
       "id": "jR33",
@@ -724,7 +724,7 @@ var MAP_DATA = {
       "y": 185,
       "lat": 22.90441,
       "lng": 120.466543,
-      "elevation": 139.2
+      "elevation": 137.2
     },
     {
       "id": "jR34",
@@ -734,7 +734,7 @@ var MAP_DATA = {
       "y": 228,
       "lat": 22.905111,
       "lng": 120.466965,
-      "elevation": 129.1
+      "elevation": 132.1
     },
     {
       "id": "jR35",
@@ -744,7 +744,7 @@ var MAP_DATA = {
       "y": 160,
       "lat": 22.90647,
       "lng": 120.46664,
-      "elevation": 121.0
+      "elevation": 113.8
     },
     {
       "id": "jR36",
@@ -754,7 +754,7 @@ var MAP_DATA = {
       "y": 195,
       "lat": 22.9067,
       "lng": 120.466934,
-      "elevation": 116.1
+      "elevation": 108.9
     },
     {
       "id": "jR37",
@@ -764,7 +764,7 @@ var MAP_DATA = {
       "y": 413,
       "lat": 22.908082,
       "lng": 120.468772,
-      "elevation": 94.5
+      "elevation": 92.2
     },
     {
       "id": "jR38",
@@ -774,7 +774,7 @@ var MAP_DATA = {
       "y": 234,
       "lat": 22.90523,
       "lng": 120.467026,
-      "elevation": 128.6
+      "elevation": 131.1
     },
     {
       "id": "jR39",
@@ -784,7 +784,7 @@ var MAP_DATA = {
       "y": 349,
       "lat": 22.902278,
       "lng": 120.467477,
-      "elevation": 122.0
+      "elevation": 122.6
     },
     {
       "id": "j14",
@@ -794,7 +794,7 @@ var MAP_DATA = {
       "y": 582,
       "lat": 22.904307,
       "lng": 120.469521,
-      "elevation": 116.4
+      "elevation": 120.6
     },
     {
       "id": "jR40",
@@ -804,7 +804,7 @@ var MAP_DATA = {
       "y": 322,
       "lat": 22.904716,
       "lng": 120.467619,
-      "elevation": 130.1
+      "elevation": 127.0
     },
     {
       "id": "jF",
@@ -814,7 +814,7 @@ var MAP_DATA = {
       "y": 358,
       "lat": 22.903086,
       "lng": 120.46766,
-      "elevation": 124.3
+      "elevation": 120.2
     },
     {
       "id": "jR41",
@@ -824,7 +824,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905729,
       "lng": 120.466194,
-      "elevation": 136.5
+      "elevation": 135.0
     },
     {
       "id": "jR42",
@@ -834,7 +834,7 @@ var MAP_DATA = {
       "y": 193,
       "lat": 22.902966,
       "lng": 120.4664,
-      "elevation": 148.3
+      "elevation": 140.0
     },
     {
       "id": "jR44",
@@ -844,7 +844,7 @@ var MAP_DATA = {
       "y": 312,
       "lat": 22.906713,
       "lng": 120.46782,
-      "elevation": 99.9
+      "elevation": 96.1
     },
     {
       "id": "jR45",
@@ -854,7 +854,7 @@ var MAP_DATA = {
       "y": 167,
       "lat": 22.907504,
       "lng": 120.466839,
-      "elevation": 109.2
+      "elevation": 106.0
     },
     {
       "id": "jR46",
@@ -864,7 +864,7 @@ var MAP_DATA = {
       "y": 204,
       "lat": 22.908199,
       "lng": 120.467213,
-      "elevation": 106.7
+      "elevation": 96.6
     },
     {
       "id": "jR47",
@@ -874,7 +874,7 @@ var MAP_DATA = {
       "y": 257,
       "lat": 22.906707,
       "lng": 120.467393,
-      "elevation": 107.7
+      "elevation": 101.9
     },
     {
       "id": "jR48",
@@ -884,7 +884,7 @@ var MAP_DATA = {
       "y": 164,
       "lat": 22.906589,
       "lng": 120.466686,
-      "elevation": 121.0
+      "elevation": 113.8
     },
     {
       "id": "jR49",
@@ -894,7 +894,7 @@ var MAP_DATA = {
       "y": 257,
       "lat": 22.907173,
       "lng": 120.467473,
-      "elevation": 102.5
+      "elevation": 97.4
     },
     {
       "id": "jN1",
@@ -904,7 +904,7 @@ var MAP_DATA = {
       "y": 203,
       "lat": 22.903681,
       "lng": 120.466574,
-      "elevation": 142.3
+      "elevation": 138.5
     },
     {
       "id": "B2",
@@ -914,7 +914,7 @@ var MAP_DATA = {
       "y": 160,
       "lat": 22.904266,
       "lng": 120.466331,
-      "elevation": 139.1
+      "elevation": 138.5
     },
     {
       "id": "jN2",
@@ -924,7 +924,7 @@ var MAP_DATA = {
       "y": 161,
       "lat": 22.904488,
       "lng": 120.46637,
-      "elevation": 139.6
+      "elevation": 136.5
     },
     {
       "id": "jK",
@@ -934,7 +934,7 @@ var MAP_DATA = {
       "y": 95,
       "lat": 22.905133,
       "lng": 120.465962,
-      "elevation": 141.6
+      "elevation": 140.6
     },
     {
       "id": "jN3",
@@ -944,7 +944,7 @@ var MAP_DATA = {
       "y": 119,
       "lat": 22.904626,
       "lng": 120.466072,
-      "elevation": 140.3
+      "elevation": 139.5
     },
     {
       "id": "jN4",
@@ -954,7 +954,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905765,
       "lng": 120.466201,
-      "elevation": 136.1
+      "elevation": 134.3
     },
     {
       "id": "jN5",
@@ -964,7 +964,7 @@ var MAP_DATA = {
       "y": 103,
       "lat": 22.905371,
       "lng": 120.466056,
-      "elevation": 139.6
+      "elevation": 141.1
     },
     {
       "id": "jN6",
@@ -974,7 +974,7 @@ var MAP_DATA = {
       "y": 212,
       "lat": 22.903946,
       "lng": 120.466679,
-      "elevation": 139.5
+      "elevation": 138.9
     },
     {
       "id": "jN7",
@@ -984,7 +984,7 @@ var MAP_DATA = {
       "y": 213,
       "lat": 22.904801,
       "lng": 120.466806,
-      "elevation": 133.2
+      "elevation": 133.1
     },
     {
       "id": "jP9",
@@ -994,7 +994,7 @@ var MAP_DATA = {
       "y": 240,
       "lat": 22.905631,
       "lng": 120.467126,
-      "elevation": 121.1
+      "elevation": 123.7
     },
     {
       "id": "jN8",
@@ -1004,7 +1004,7 @@ var MAP_DATA = {
       "y": 238,
       "lat": 22.905302,
       "lng": 120.467065,
-      "elevation": 126.9
+      "elevation": 130.2
     },
     {
       "id": "jC",
@@ -1024,7 +1024,7 @@ var MAP_DATA = {
       "y": 292,
       "lat": 22.904664,
       "lng": 120.467383,
-      "elevation": 130.0
+      "elevation": 130.8
     },
     {
       "id": "jN10",
@@ -1034,7 +1034,7 @@ var MAP_DATA = {
       "y": 373,
       "lat": 22.904273,
       "lng": 120.467939,
-      "elevation": 126.8
+      "elevation": 120.4
     },
     {
       "id": "jP2",
@@ -1044,7 +1044,7 @@ var MAP_DATA = {
       "y": 430,
       "lat": 22.905444,
       "lng": 120.468533,
-      "elevation": 109.8
+      "elevation": 113.0
     },
     {
       "id": "jP1",
@@ -1054,7 +1054,7 @@ var MAP_DATA = {
       "y": 490,
       "lat": 22.905151,
       "lng": 120.468945,
-      "elevation": 109.8
+      "elevation": 113.4
     },
     {
       "id": "jN11",
@@ -1064,7 +1064,7 @@ var MAP_DATA = {
       "y": 462,
       "lat": 22.905292,
       "lng": 120.468753,
-      "elevation": 109.8
+      "elevation": 111.9
     },
     {
       "id": "jN12",
@@ -1074,7 +1074,7 @@ var MAP_DATA = {
       "y": 404,
       "lat": 22.90816,
       "lng": 120.468716,
-      "elevation": 95.2
+      "elevation": 92.2
     },
     {
       "id": "jN13",
@@ -1084,7 +1084,7 @@ var MAP_DATA = {
       "y": 274,
       "lat": 22.903669,
       "lng": 120.467108,
-      "elevation": 133.8
+      "elevation": 125.9
     },
     {
       "id": "jN14",
@@ -1094,7 +1094,7 @@ var MAP_DATA = {
       "y": 273,
       "lat": 22.904254,
       "lng": 120.467182,
-      "elevation": 132.4
+      "elevation": 129.9
     },
     {
       "id": "jLakeY",
@@ -1104,7 +1104,7 @@ var MAP_DATA = {
       "y": 397,
       "lat": 22.902988,
       "lng": 120.467941,
-      "elevation": 126.0
+      "elevation": 118.1
     },
     {
       "id": "jN15",
@@ -1114,7 +1114,7 @@ var MAP_DATA = {
       "y": 424,
       "lat": 22.906538,
       "lng": 120.468641,
-      "elevation": 99.1
+      "elevation": 97.1
     },
     {
       "id": "jN16",
@@ -1124,7 +1124,7 @@ var MAP_DATA = {
       "y": 353,
       "lat": 22.902419,
       "lng": 120.46753,
-      "elevation": 122.4
+      "elevation": 121.0
     },
     {
       "id": "jN17",
@@ -1134,7 +1134,7 @@ var MAP_DATA = {
       "y": 303,
       "lat": 22.903257,
       "lng": 120.467269,
-      "elevation": 131.3
+      "elevation": 123.2
     }
   ],
   "edges": [

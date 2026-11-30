@@ -143,7 +143,7 @@
     <p class="kicker">為什麼做這個</p>
     <h2>學校蓋在山坡上，新生常常不知道怎麼走</h2>
     <div class="stats">
-      <div class="stat"><b>74 m</b><span>校園最高和最低處的高低差<br>（北側出入口 82 m → 圖書館 156 m）</span></div>
+      <div class="stat"><b>63 m</b><span>校園最高和最低處的高低差<br>（北側出入口 85 m → 圖書館 148 m）</span></div>
       <div class="stat"><b>33</b><span>個可以選的地點<br>建築、設施、出入口分散在山坡上</span></div>
       <div class="stat"><b>3 種</b><span>演算法：Dijkstra、A*、Bellman-Ford<br>比較誰做的事最少</span></div>
     </div>
@@ -276,12 +276,12 @@
         <ul>
           <li>道路疊上 <b>OpenStreetMap</b> 比對，整個路網重建</li>
           <li>距離用經緯度沿著道路折線計算</li>
-          <li>海拔查 <b>Open-Meteo</b> 地形資料（90 公尺一格），再和周圍平均讓坡度平順</li>
+          <li>海拔查 <b>三個</b>地形資料來源（90 m、30 m、30 m），平滑後取中位數；誤差約 ±5 公尺</li>
         </ul>
       </div>
       <div class="card">
         <h3>自動測試</h3>
-        <p><span class="big">79</span> 個 unittest，全部通過</p>
+        <p><span class="big">81</span> 個 unittest，全部通過</p>
         <ul>
           <li>三種演算法在 1056 組起終點的答案都一樣</li>
           <li>檢查地圖資料：距離和畫的線合不合、每個點都走得到</li>

@@ -6,6 +6,7 @@
 
 import json
 import math
+import os
 import unittest
 
 import config
@@ -18,8 +19,12 @@ from ui.scenery import BUILDINGS
 MIN_METERS_PER_PIXEL = 0.5
 MAX_METERS_PER_PIXEL = 1.2
 
-# 道路坡度的上限（%）。目前最陡的是 B 宿舍旁邊那段（約 42%），超過 50% 就當作打錯
+# 道路坡度的上限（%）。目前最陡的是 I 教學大樓北邊 jR7 - jN4 那段（約 33%），超過 50% 就當作打錯
 MAX_SLOPE = 50
+
+# 三個海拔來源（tools/fetch_elevation.py）的差距上限（公尺）。目前最大約 27 公尺
+MAX_SOURCE_SPREAD = 35
+ELEVATION_SOURCES_PATH = os.path.join(os.path.dirname(config.MAP_DATA_PATH), "elevation_sources.json")
 
 
 # 用經緯度算兩個地點之間的直線距離（公尺），這是球面上兩點距離的公式（haversine）
@@ -112,6 +117,27 @@ class TestMapData(unittest.TestCase):
                 self.assertIsNotNone(place["elevation"])
                 self.assertGreater(place["elevation"], 50)
                 self.assertLess(place["elevation"], 250)
+
+    # map_data.json 的海拔要等於 data/elevation_sources.json 三個來源的中位數
+    # （手動改了海拔卻沒改來源，或來源重查了卻沒寫回，這個測試會失敗；
+    #  以後用實地量測的值取代時，要一起改這個測試）
+    def test_elevation_is_median_of_sources(self):
+        with open(ELEVATION_SOURCES_PATH, "r", encoding="utf-8") as f:
+            sources = json.load(f)["places"]
+        self.assertEqual(set(sources), set(self.graph.places))
+        for place_id, values in sources.items():
+            three = sorted([values["copernicus90"], values["srtm30"], values["aster30"]])
+            with self.subTest(place=place_id):
+                self.assertEqual(self.graph.places[place_id]["elevation"], three[1])
+
+    # 三個來源差太多（超過 MAX_SOURCE_SPREAD 公尺），代表某個來源查錯了，或經緯度打錯跑到別的地方
+    def test_elevation_sources_agree(self):
+        with open(ELEVATION_SOURCES_PATH, "r", encoding="utf-8") as f:
+            sources = json.load(f)["places"]
+        for place_id, values in sources.items():
+            three = [values["copernicus90"], values["srtm30"], values["aster30"]]
+            with self.subTest(place=place_id):
+                self.assertLessEqual(max(three) - min(three), MAX_SOURCE_SPREAD)
 
     # 每條路的坡度不能超過 MAX_SLOPE；超過的話很可能是海拔或距離打錯了
     def test_slope_reasonable(self):
