@@ -41,6 +41,25 @@ def load_error_reason(error):
     return "檔案打不開：" + str(error)
 
 
+# 檢查 value 是不是「真正的數字」：int 或 float、不是 True/False、不是 NaN 或無限大
+# 為什麼要另外檢查：Python 的 json.load 會把 NaN、Infinity 讀成 float，True 也算 int，
+# 這些混進距離或海拔，比大小會出怪結果（NaN 跟誰比都是 False），Dijkstra 就可能找錯路
+def is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+# 檢查一個地點的數字欄位：x、y 一定要有；海拔、經緯度可以不填（None），有填就要是合理的數字
+def check_node_numbers(node):
+    place_id = str(node["id"])
+    for key in ["x", "y"]:
+        if not is_number(node[key]):
+            raise ValueError("地點 " + place_id + " 的 " + key + " 要是數字：" + repr(node[key]))
+    for key, low, high in [("elevation", -500, 9000), ("lat", -90, 90), ("lng", -180, 180)]:
+        value = node.get(key)
+        if value is not None and not (is_number(value) and low <= value <= high):
+            raise ValueError("地點 " + place_id + " 的 " + key + " 要是 " + str(low) + "～" + str(high) + " 的數字：" + repr(value))
+
+
 class CampusGraph:
 
     # 建立物件時呼叫：準備好空的資料，然後讀取 JSON 檔
@@ -63,11 +82,17 @@ class CampusGraph:
         # 最外層要是 { "nodes": [...], "edges": [...] }；如果是 [ ] 或數字，下面的 data["nodes"] 會出現看不懂的錯誤
         if not isinstance(data, dict):
             raise ValueError("地圖檔最外層要用 { } 包起來，裡面放 nodes 和 edges。")
+        if not isinstance(data.get("nodes"), list) or not isinstance(data.get("edges"), list):
+            raise ValueError("地圖檔的 nodes 和 edges 都要是陣列（用 [ ] 包起來）。")
 
         # 第一步：登記所有地點，每個地點一開始沒有鄰居
         # 用 data["nodes"] 而不是 data.get，格式不對時會直接報錯，不會默默變成空地圖
         for node in data["nodes"]:
             place_id = node["id"]
+            # 同一個 id 出現兩次，後面的會默默蓋掉前面的，所以直接報錯
+            if place_id in self.places:
+                raise ValueError("地點 id 重複了：" + str(place_id))
+            check_node_numbers(node)
             self.places[place_id] = {
                 "name": node["name"],
                 "type": node["type"],
@@ -95,12 +120,25 @@ class CampusGraph:
             raise ValueError("道路連到不存在的地點：" + a)
         if b not in self.adjacency:
             raise ValueError("道路連到不存在的地點：" + b)
-        # 距離要是數字；JSON 裡寫成 "10"（有引號）會變成字串，下面比大小時會當掉
-        if not isinstance(distance, (int, float)):
-            raise ValueError("道路距離要是數字（不要加引號）：" + a + " - " + b)
+        if a == b:
+            raise ValueError("道路的兩端不能是同一個地點：" + a)
+        # 同兩個地點之間只能有一條路：程式用 (a, b) 查道路的長度、折線、是不是樓梯，
+        # 如果有兩條，演算法走的那條和查到的那條可能不一樣（例如走一般路、卻當成樓梯算花費、畫錯線）。
+        # 真的有兩條路時，在其中一條的中間加一個路口（junction），就變成不同的兩對地點
+        if (a, b) in self.edge_lookup:
+            raise ValueError("同兩個地點之間已經有一條路了，請在其中一條的中間加一個路口：" + a + " - " + b)
+        # 距離要是數字；JSON 裡寫成 "10"（有引號）會變成字串，下面比大小時會當掉；NaN、無限大也不行
+        if not is_number(distance):
+            raise ValueError("道路距離要是一般的數字（不要加引號）：" + a + " - " + b)
         # Dijkstra 不能處理負的距離，所以在這裡擋掉
         if distance < 0:
             raise ValueError("道路距離不能是負數：" + a + " - " + b)
+        # 折線至少要有兩個點、每個點是 [x, y]；不然畫圖、判斷轉彎時會當掉
+        if path is not None and (not isinstance(path, list) or len(path) < 2 or
+                                 not all(isinstance(p, list) and len(p) == 2 and is_number(p[0]) and is_number(p[1]) for p in path)):
+            raise ValueError("道路的 path 要是至少兩個 [x, y] 點的陣列：" + a + " - " + b)
+        if not isinstance(stairs, bool):
+            raise ValueError("道路的 stairs 要寫 true 或 false：" + a + " - " + b)
 
         if path is None:
             path = [
@@ -112,12 +150,11 @@ class CampusGraph:
         self.adjacency[b].append((a, distance))
         edge = {"from": a, "to": b, "distance": distance, "path": path, "stairs": stairs}
         self.edges.append(edge)
-        # 兩個方向都記進字典，查的時候不用管方向；同兩點有好幾條路時只留最短的
-        for key in [(a, b), (b, a)]:
-            if key not in self.edge_lookup or distance < self.edge_lookup[key]["distance"]:
-                self.edge_lookup[key] = edge
+        # 兩個方向都記進字典，查的時候不用管方向（上面已經擋掉同兩點有兩條路的情況）
+        self.edge_lookup[(a, b)] = edge
+        self.edge_lookup[(b, a)] = edge
 
-    # 找出直接連接 a、b 的道路（兩個方向都算；有好幾條時取最短的），找不到就報錯
+    # 找出直接連接 a、b 的道路（兩個方向都算），找不到就報錯
     # 用字典直接查，不用每次把全部道路掃一遍
     def find_edge(self, a, b):
         if (a, b) not in self.edge_lookup:
@@ -189,7 +226,8 @@ class CampusGraph:
     def straight_distance(self, a, b):
         place_a = self.places[a]
         place_b = self.places[b]
-        if place_a.get("lat") is None or place_b.get("lat") is None:
+        # 四個欄位都要有；只填了緯度沒填經度也當作不知道，不然下面讀 lng 會當掉
+        if None in (place_a.get("lat"), place_a.get("lng"), place_b.get("lat"), place_b.get("lng")):
             return 0
         earth_radius = 6371000
         lat1 = math.radians(place_a["lat"])

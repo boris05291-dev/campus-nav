@@ -30,6 +30,8 @@ function buildGraph(data) {
 
   // 第一步：登記所有地點，每個地點一開始沒有鄰居；沒填的海拔、經緯度存 null，代表「不知道」
   data.nodes.forEach(function (node) {
+    // 同一個 id 出現兩次，後面的會蓋掉前面的，所以直接報錯（和 Python 版一樣）
+    if (node.id in graph.places) throw new Error("地點 id 重複了：" + node.id);
     graph.places[node.id] = {
       name: node.name, type: node.type, x: node.x, y: node.y,
       elevation: node.elevation === undefined ? null : node.elevation,
@@ -48,17 +50,22 @@ function buildGraph(data) {
     if (!(a in graph.adjacency) || !(b in graph.adjacency)) {
       throw new Error("道路連到不存在的地點：" + a + " - " + b);
     }
+    if (a === b) throw new Error("道路的兩端不能是同一個地點：" + a);
+    // 同兩個地點之間只能有一條路，不然走的那條和查到的那條（長度、折線、樓梯）可能不一樣（和 Python 版一樣）
+    if ((a + "|" + b) in graph.edgeLookup) {
+      throw new Error("同兩個地點之間已經有一條路了，請在其中一條的中間加一個路口：" + a + " - " + b);
+    }
+    if (typeof d !== "number" || !isFinite(d) || d < 0) {
+      throw new Error("道路距離要是不小於 0 的一般數字：" + a + " - " + b);
+    }
     var path = e.path || [[graph.places[a].x, graph.places[a].y], [graph.places[b].x, graph.places[b].y]];
     graph.adjacency[a].push([b, d]);
     graph.adjacency[b].push([a, d]);
     var edge = { from: a, to: b, distance: d, path: path, stairs: e.stairs || false };
     graph.edges.push(edge);
-    // 同兩點有好幾條路時只留最短的（和 Python 的 edge_lookup 一樣）
-    [a + "|" + b, b + "|" + a].forEach(function (key) {
-      if (!(key in graph.edgeLookup) || d < graph.edgeLookup[key].distance) {
-        graph.edgeLookup[key] = edge;
-      }
-    });
+    // 兩個方向都記，查的時候不用管方向（上面已經擋掉同兩點有兩條路的情況）
+    graph.edgeLookup[a + "|" + b] = edge;
+    graph.edgeLookup[b + "|" + a] = edge;
   });
   return graph;
 }
@@ -137,7 +144,8 @@ function stepCost(graph, a, b, distance, useSlope) {
 // 打折的原因見 core/graph.py；沒有經緯度就回傳 0
 function straightDistance(graph, a, b) {
   var pa = graph.places[a], pb = graph.places[b];
-  if (pa.lat === null || pb.lat === null) return 0;
+  // 四個欄位都要有；只填了緯度沒填經度也當作不知道（和 Python 版一樣）
+  if (pa.lat === null || pa.lng === null || pb.lat === null || pb.lng === null) return 0;
   var toRad = Math.PI / 180;   // 和 Python 的 math.radians 一樣：乘上 π/180
   var lat1 = pa.lat * toRad, lat2 = pb.lat * toRad;
   var dLat = lat2 - lat1;

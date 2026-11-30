@@ -1,0 +1,26 @@
+# 每次 push 或開 PR，GitHub 會自動跑全部測試（不用自己記得跑）
+# - 包含 tests/test_web_pathfinder.py：網頁版和 Python 版的結果要一模一樣（建議 20）
+# - 也包含「docs/map_data.js 和 data/map_data.json 一樣」的檢查：改了地圖資料卻忘了執行
+#   python tools/copy_map_data.py，這裡就會失敗（建議 21）
+# 只用 Python 內建功能，所以不用安裝任何套件；Node.js 用來執行網頁版的 pathfinder.js
+name: 測試
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 跑全部測試
+        env:
+          REQUIRE_NODE: "1"
+        run: python -m unittest discover -s tests -v

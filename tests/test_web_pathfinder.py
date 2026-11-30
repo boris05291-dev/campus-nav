@@ -90,7 +90,8 @@ process.stdout.write(JSON.stringify(results));
 """
 
 
-@unittest.skipUnless(shutil.which("node"), "沒有安裝 Node.js，跳過網頁版的比對")
+# GitHub 自動測試會設 REQUIRE_NODE：那裡一定要比對，找不到 Node.js 就讓測試失敗，不能悄悄跳過
+@unittest.skipUnless(shutil.which("node") or os.environ.get("REQUIRE_NODE"), "沒有安裝 Node.js，跳過網頁版的比對")
 class TestWebSameAsPython(unittest.TestCase):
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同

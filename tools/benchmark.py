@@ -8,6 +8,7 @@
 # 3. 方格地圖：k × k 個點，上下左右相連，k = 10、20、50、100、200、316（100 到約 10 萬點）
 #
 # 每種地圖隨機選 30 組起終點，每組每種演算法跑 5 次取平均時間；
+# 另外量每次搜尋最多用到多少記憶體（tracemalloc，Python 內建）；
 # 統計平均 ± 標準差、95% 信賴區間，用最小平方法在 log-log 座標擬合「點數 → 檢查道路次數」的斜率，
 # 最後畫成 docs/images/benchmark.svg（自己寫 SVG，不用 matplotlib）。
 # 隨機數用固定的 seed，每次執行選到的起終點、方格的權重都一樣，結果可以重現（時間會因電腦不同而不同）。
@@ -22,6 +23,7 @@ import os
 import random
 import sys
 import time
+import tracemalloc
 
 # 讓 tools/ 裡的程式也能 import core/ 和 config.py
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -183,11 +185,23 @@ def random_pairs(graph, count, rng):
     return pairs
 
 
-# 跑一種演算法：每組起終點跑 runs 次，回傳 {"ms": [每組的平均毫秒], "checked": [每組檢查幾次道路]}
+# 量跑一次 run() 時，最多同時用到多少 KB 記憶體（只算 run 裡面新建的東西，例如距離表、heap、標籤，不含地圖本身）
+# 和量時間分開跑：tracemalloc 會讓程式變慢，混在一起時間就不準了
+def peak_kb(run):
+    tracemalloc.start()
+    run()
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return peak / 1024
+
+
+# 跑一種演算法：每組起終點跑 runs 次，
+# 回傳 {"ms": [每組的平均毫秒], "checked": [每組檢查幾次道路], "kb": [每組最多用到幾 KB 記憶體]}
 # algorithm 是 (graph, start, end, counter) → 結果 的函式
 def measure(algorithm, graph, pairs, runs):
     times = []
     checked = []
+    memory = []
     for start, end in pairs:
         counter = {}
         begin = time.perf_counter()
@@ -195,7 +209,8 @@ def measure(algorithm, graph, pairs, runs):
             algorithm(graph, start, end, counter)
         times.append((time.perf_counter() - begin) / runs * 1000)
         checked.append(counter["checked"])
-    return {"ms": times, "checked": checked}
+        memory.append(peak_kb(lambda: algorithm(graph, start, end, {})))
+    return {"ms": times, "checked": checked, "kb": memory}
 
 
 # 把 pathfinder 的函式包成 measure 要的格式（最短距離模式）
@@ -221,12 +236,12 @@ def run_map(name, graph, rng, runs, with_pareto=False):
 
 
 # README 第七章的表：33 個地點兩兩配對（1056 組），每組每種演算法跑 ALL_PAIRS_RUNS 次
-# 回傳每種演算法的 visited、checked、ms 三個清單（每組一個數字）
+# 回傳每種演算法的 visited、checked、ms、kb 四個清單（每組一個數字）
 def all_pairs_table(campus, runs):
     places = [p for p in campus.places if campus.places[p]["type"] != "junction"]
     table = {}
     for algo_name, function in ALGORITHMS:
-        rows = {"visited": [], "checked": [], "ms": []}
+        rows = {"visited": [], "checked": [], "ms": [], "kb": []}
         for start in places:
             for end in places:
                 if start == end:
@@ -238,6 +253,7 @@ def all_pairs_table(campus, runs):
                 rows["ms"].append((time.perf_counter() - begin) / runs * 1000)
                 rows["visited"].append(counter["visited"])
                 rows["checked"].append(counter["checked"])
+                rows["kb"].append(peak_kb(lambda: function(campus, start, end, False, {})))
         table[algo_name] = rows
     return table
 
@@ -268,25 +284,27 @@ def show(value):
 def print_tables(map_results, slopes, table):
     if table is not None:
         print("\n### 校園地圖 1056 組（平均 ± 標準差）\n")
-        print("| 演算法 | 平均處理地點 | 平均檢查道路次數 | 平均每次時間 |")
-        print("|--------|-------------|-----------------|-------------|")
+        print("| 演算法 | 平均處理地點 | 平均檢查道路次數 | 平均每次時間 | 平均最多用到的記憶體 |")
+        print("|--------|-------------|-----------------|-------------|---------------------|")
         for algo_name, rows in table.items():
             unit = "輪" if algo_name == "Bellman-Ford" else "個"
             v = mean_sd(rows["visited"])
             c = mean_sd(rows["checked"])
             t = mean_sd(rows["ms"])
+            m = mean_sd(rows["kb"])
             print(f"| {algo_name} | {v[0]:.1f} ± {v[1]:.1f} {unit} | {c[0]:.1f} ± {c[1]:.1f} 次 | "
-                  f"{t[0]:.3f} ± {t[1]:.3f} 毫秒 |")
+                  f"{t[0]:.3f} ± {t[1]:.3f} 毫秒 | {m[0]:.1f} ± {m[1]:.1f} KB |")
 
     print("\n### 規模實驗（每張地圖 30 組，平均 ± 95% 信賴區間）\n")
-    print("| 地圖 | 點數 | 道路數 | 演算法 | 檢查道路次數 | 時間（毫秒） |")
-    print("|------|------|--------|--------|-------------|-------------|")
+    print("| 地圖 | 點數 | 道路數 | 演算法 | 檢查道路次數 | 時間（毫秒） | 記憶體（KB） |")
+    print("|------|------|--------|--------|-------------|-------------|-------------|")
     for result in map_results:
         for algo_name, data in result["algorithms"].items():
             c = mean_sd(data["checked"])[0]
             t = mean_sd(data["ms"])[0]
             print(f"| {result['name']} | {result['points']:,} | {result['roads']:,} | {algo_name} | "
-                  f"{show(c)} ± {show(ci95(data['checked']))} | {show(t)} ± {show(ci95(data['ms']))} |")
+                  f"{show(c)} ± {show(ci95(data['checked']))} | {show(t)} ± {show(ci95(data['ms']))} | "
+                  f"{show(mean_sd(data['kb'])[0])} ± {show(ci95(data['kb']))} |")
 
     print("\n### 方格地圖 log-log 擬合斜率（檢查次數 ∝ 點數^b）\n")
     for algo_name, (a, b) in slopes.items():

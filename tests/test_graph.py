@@ -2,6 +2,7 @@
 # 負責：用 unittest 測試 core/graph.py，
 # 確認 CampusGraph 能正確讀取 JSON、建立鄰接表、算出權重。
 
+import json
 import os
 import tempfile
 import unittest
@@ -83,12 +84,60 @@ class TestCampusGraph(unittest.TestCase):
         self.assertEqual(self.graph.suggest("j 館"), ["LIB"])
         self.assertEqual(self.graph.find_place("j 館"), "LIB")
 
-    # 同兩個地點有好幾條路：取最短的，後來加的長路不能蓋掉它
-    def test_find_edge_keeps_shortest(self):
-        self.graph.add_road("LIB", "GYM", 2)
-        self.graph.add_road("GYM", "LIB", 99)
-        self.assertEqual(self.graph.distance_between("LIB", "GYM"), 2)
-        self.assertEqual(self.graph.distance_between("GYM", "LIB"), 2)
+    # 同兩個地點再加一條路（不管方向）要報錯：不然演算法走的那條和查到的那條（長度、樓梯、折線）可能不一樣
+    # 道路兩端是同一個地點也要報錯
+    def test_add_road_parallel_or_loop(self):
+        with self.assertRaises(ValueError):
+            self.graph.add_road("LIB", "GYM", 2)
+        with self.assertRaises(ValueError):
+            self.graph.add_road("GYM", "LIB", 2, stairs=True)
+        with self.assertRaises(ValueError):
+            self.graph.add_road("LIB", "LIB", 1)
+        self.assertEqual(self.graph.distance_between("LIB", "GYM"), 10)
+
+    # 距離是 NaN、無限大、True（JSON 的 true）都不是正常的數字，要報錯
+    def test_add_road_strange_numbers(self):
+        for distance in [float("nan"), float("inf"), True]:
+            with self.subTest(distance=distance):
+                with self.assertRaises(ValueError):
+                    self.graph.add_road("LIB", "DORM", distance)
+
+    # 折線少於兩個點、點的格式不對，或 stairs 不是 true/false，都要報錯
+    def test_add_road_bad_path_or_stairs(self):
+        for path in [[[0, 0]], [[0, 0], [1]], [[0, 0], ["1", 2]], "abc"]:
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    self.graph.add_road("LIB", "DORM", 5, path)
+        with self.assertRaises(ValueError):
+            self.graph.add_road("LIB", "DORM", 5, None, "yes")
+
+    # 用不完整或錯誤的地圖 JSON 建 CampusGraph，要報 ValueError（中文原因），不是讓程式當掉或默默接受
+    def test_load_bad_data(self):
+        node = {"id": "A", "name": "A", "type": "building", "x": 0, "y": 0}
+        cases = {
+            "nodes 不是陣列": {"nodes": {}, "edges": []},
+            "id 重複": {"nodes": [node, dict(node)], "edges": []},
+            "座標是字串": {"nodes": [dict(node, x="0")], "edges": []},
+            "海拔是 NaN": {"nodes": [dict(node, elevation=float("nan"))], "edges": []},
+            "緯度超出範圍": {"nodes": [dict(node, lat=95, lng=120)], "edges": []},
+        }
+        folder = tempfile.mkdtemp()
+        bad_map = os.path.join(folder, "bad_map.json")
+        for name, data in cases.items():
+            with self.subTest(name):
+                with open(bad_map, "w", encoding="utf-8") as f:
+                    json.dump(data, f)
+                with self.assertRaises(ValueError):
+                    CampusGraph(bad_map)
+        os.remove(bad_map)
+        os.rmdir(folder)
+
+    # 只有緯度、沒有經度時，直線距離當作不知道（0），不能因為讀不到 lng 而當掉
+    def test_straight_distance_missing_lng(self):
+        self.graph.places["LIB"]["lat"] = 22.9
+        self.graph.places["EAT"]["lat"] = 22.9
+        self.graph.places["EAT"]["lng"] = 120.4
+        self.assertEqual(self.graph.straight_distance("LIB", "EAT"), 0)
 
     # 短名稱：去掉括號裡的說明；沒有括號就是原本的名稱
     def test_short_name(self):
