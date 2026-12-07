@@ -140,7 +140,7 @@ var MAP_DATA = {
       "y": 215,
       "lat": 22.90729,
       "lng": 120.467169,
-      "elevation": 102.4
+      "elevation": 101.5
     },
     {
       "id": "Nd",
