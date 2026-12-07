@@ -574,7 +574,7 @@ var MAP_DATA = {
       "y": 308,
       "lat": 22.903322,
       "lng": 120.467318,
-      "elevation": 121.9
+      "elevation": 123.2
     },
     {
       "id": "jR22",
@@ -994,7 +994,7 @@ var MAP_DATA = {
       "y": 240,
       "lat": 22.905631,
       "lng": 120.467126,
-      "elevation": 123.7
+      "elevation": 126.6
     },
     {
       "id": "jN8",
@@ -1651,6 +1651,7 @@ var MAP_DATA = {
       "from": "P10",
       "to": "jP9",
       "distance_m": 15,
+      "stairs": true,
       "path": [
         [917, 222],
         [917, 240]
@@ -1863,6 +1864,7 @@ var MAP_DATA = {
       "from": "P5",
       "to": "jR31",
       "distance_m": 8,
+      "stairs": true,
       "path": [
         [682, 315],
         [680, 323]
