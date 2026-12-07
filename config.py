@@ -6,6 +6,8 @@ import os
 
 # 地圖資料檔的位置（用 config.py 所在的資料夾來找，從哪裡執行程式都找得到）
 MAP_DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "map_data.json")
+# 三個海拔來源和實地修正值（survey）的檔案，路線可靠度用它算「經過幾個海拔依實地修正的地點」
+ELEVATION_SOURCES_PATH = os.path.join(os.path.dirname(__file__), "data", "elevation_sources.json")
 
 # ===== 視窗大小 =====
 WINDOW_TITLE = "校園最短路徑導航"
@@ -104,6 +106,11 @@ TOBLER_DECAY = 3.5            # 坡度離最好走的坡度越遠，速度掉得
 TOBLER_BEST_SLOPE = -0.05     # 最好走的坡度：下坡 5%（比平地還快一點）
 # 坡度超過這個百分比，結果區會標示「陡」（只用來顯示，不影響花費）
 STEEP_SLOPE = 8
+
+# ===== 路線可靠度 =====
+# 沒實地確認過、又短於這個長度（公尺）的路，結果區會提醒：
+# 短路的高度差只有幾公尺，衛星海拔差一點點坡度就差很多（見 README「五、地圖資料」）
+SHORT_ROAD_M = 20
 
 # ===== Pareto 路線 =====
 # 列出「距離」和「爬升」的所有取捨時，差一點點的路線當作一樣（core/pathfinder.py 的 merge_close_routes）：

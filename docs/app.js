@@ -5,6 +5,7 @@
 // 計算的部分（建圖、三種演算法、整理站點、上下坡）在 pathfinder.js；畫地圖在 map.js；搜尋過程動畫在 animate.js。
 
 var graph = null;
+var surveyed = null;   // 海拔依實地修正過的地點（elevation_sources.js），算路線可靠度用
 var svg = document.getElementById("map");
 var startInput = document.getElementById("start");
 var viaInput = document.getElementById("via");
@@ -163,7 +164,9 @@ function findRoute() {
              '<div class="summary"><div><b>' + summary[0] + '</b><span>公尺</span></div>' +
              '<div><b>' + walkMinutes(graph, path).toFixed(1) + '</b><span>分鐘步行</span></div></div>' +
              '<p class="climb">上坡 ' + summary[1].toFixed(1) + " 公尺、下坡 " + summary[2].toFixed(1) + " 公尺" +
-             (stairs > 0 ? "<br>會經過 " + stairs + " 段樓梯" : "") + '</p><ol class="trail">';
+             (stairs > 0 ? "<br>會經過 " + stairs + " 段樓梯" : "") + '</p>' +
+             '<p class="reliability"><b>資料可靠度</b><br>' +
+             reliabilityLines(routeReliability(graph, path, surveyed)).join("<br>") + '</p><ol class="trail">';
   var stops = buildStops(graph, path);
   stops.forEach(function (stop, index) {
     // 每一站前面先寫「怎麼轉、往哪個方向、走幾公尺」，第一站是起點所以不用（和 Python 版 show_result 一樣）
@@ -299,10 +302,11 @@ function compare() {
   playInOrder(player, compareResults, [0, 1, 2]);
 }
 
-// 程式開始：讀資料（map_data.js 裡的 MAP_DATA）→ 畫地圖 → 綁定按鈕
+// 程式開始：讀資料（map_data.js 裡的 MAP_DATA、elevation_sources.js 裡的 ELEVATION_SOURCES）→ 畫地圖 → 綁定按鈕
 // 資料用 <script> 載入而不是 fetch，直接雙擊打開 HTML、沒有網路也能用
 try {
   graph = buildGraph(MAP_DATA);
+  surveyed = surveyedPlaces(ELEVATION_SOURCES);
   routeLayer = drawCampusMap(svg, graph, pickFromMap, { screen: true });   // 畫地圖（map.js），回傳放路線和動畫的圖層；道路和名稱用螢幕像素，視窗大小改變也一樣清楚
   player = makeSearchPlayer(graph, routeLayer, showStatus);
   // 起點選好跳到終點；途經點選好也跳到終點；終點選好直接找路線（和 Python 版一樣）

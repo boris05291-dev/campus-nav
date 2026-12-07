@@ -9,8 +9,8 @@ from tkinter import font as tkfont
 
 import config
 from core.pathfinder import pareto_routes
-from core.route import (build_stops, compare_algorithms, pareto_summary, plan_route, route_summary, stairs_count,
-                        walk_minutes)
+from core.route import (build_stops, compare_algorithms, load_surveyed, pareto_summary, plan_route, reliability_lines,
+                        route_reliability, route_summary, stairs_count, walk_minutes)
 from ui.map_view import MapView
 from ui.side_panel import SidePanel
 
@@ -26,6 +26,8 @@ class App(tk.Tk):
         # 視窗變大了，放在螢幕左上角，下面才不會被工作列擋住
         self.geometry("+0+0")
         self.graph = graph
+        # 海拔依實地修正過的地點（data/elevation_sources.json 的 survey），算路線可靠度用，只讀一次
+        self.surveyed = load_surveyed()
 
         # 這兩步要在建立地圖和面板之前做，它們才會用到調整後的字型和大小
         self.choose_font()
@@ -117,9 +119,11 @@ class App(tk.Tk):
         minutes = walk_minutes(self.graph, path)
         # 路線上有幾段樓梯，結果區會提醒（推行李、推輪椅的人會想知道）
         stairs = stairs_count(self.graph, path)
+        # 這條路線的資料有多可靠：實地確認過多少公尺、沒確認的短路幾段…（細節見 core/route.py）
+        reliability = reliability_lines(route_reliability(self.graph, path, self.surveyed))
 
         self.map_view.draw_route(path)
-        self.side_panel.show_result(stops, distance, minutes, up, down, stairs)
+        self.side_panel.show_result(stops, distance, minutes, up, down, stairs, reliability)
 
     # 按下「列出所有選擇」時執行：找出起點到終點的所有 Pareto 路線（距離和爬升的每一種取捨），
     # 右邊列出每一條，點一條就在地圖上畫出來；一開始先畫最短的那條

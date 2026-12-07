@@ -478,6 +478,43 @@ function stairsCount(graph, path) {
   return count;
 }
 
+// 從 ELEVATION_SOURCES（docs/elevation_sources.js）找出海拔有 survey 值的地點，回傳 { 地點 id: true }（對應 load_surveyed）
+function surveyedPlaces(sources) {
+  var surveyed = Object.create(null);
+  Object.keys(sources.places).forEach(function (id) {
+    if (sources.places[id].survey !== undefined) surveyed[id] = true;
+  });
+  return surveyed;
+}
+
+// 路線的資料有多可靠（對應 route_reliability）；SHORT_ROAD_M 要和 config.py 一樣（測試會比對）
+var SHORT_ROAD_M = 20;
+function routeReliability(graph, path, surveyed) {
+  var checkedM = 0, totalM = 0, uncheckedShort = 0;
+  for (var i = 0; i < path.length - 1; i++) {
+    var distance = distanceBetween(graph, path[i], path[i + 1]);
+    totalM = totalM + distance;
+    if (isChecked(graph, path[i], path[i + 1])) checkedM = checkedM + distance;
+    else if (distance < SHORT_ROAD_M) uncheckedShort = uncheckedShort + 1;
+  }
+  // 同一個地點經過兩次只算一次
+  var seen = Object.create(null), surveyedCount = 0;
+  path.forEach(function (id) {
+    if (surveyed[id] && !seen[id]) surveyedCount = surveyedCount + 1;
+    seen[id] = true;
+  });
+  return { checked_m: checkedM, total_m: totalM, unchecked_short: uncheckedShort,
+           stairs: stairsCount(graph, path), surveyed_places: surveyedCount };
+}
+
+// 把 routeReliability 的結果寫成三行字（對應 reliability_lines，百分比一樣用「加 0.5 取整數」）
+function reliabilityLines(r) {
+  var first = "實地確認過的路：" + r.checked_m + " / " + r.total_m + " 公尺";
+  if (r.total_m > 0) first = first + "（" + Math.floor(r.checked_m * 100 / r.total_m + 0.5) + "%）";
+  return [first, "未確認的短路 " + r.unchecked_short + " 段、樓梯 " + r.stairs + " 段",
+          "海拔實地修正的地點 " + r.surveyed_places + " 個"];
+}
+
 // 把路線每一段道路的折線接成一條，畫路線用；下一段的第一個點和上一段最後一個點一樣，所以跳過
 function routePoints(graph, path) {
   var points = [];
@@ -642,6 +679,7 @@ if (typeof module !== "undefined") {
     buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
     suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes,
     paretoRoutes: paretoRoutes, paretoSummary: paretoSummary, escapeHtml: escapeHtml,
-    isChecked: isChecked
+    isChecked: isChecked, surveyedPlaces: surveyedPlaces, routeReliability: routeReliability,
+    reliabilityLines: reliabilityLines
   };
 }

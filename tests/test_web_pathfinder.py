@@ -16,7 +16,7 @@ import unittest
 import config
 from core.graph import CampusGraph
 from core.pathfinder import a_star, bellman_ford, dijkstra, pareto_routes
-from core.route import build_stops, route_summary, walk_minutes
+from core.route import build_stops, load_surveyed, reliability_lines, route_reliability, route_summary, walk_minutes
 
 PATHFINDER_JS = os.path.join(os.path.dirname(__file__), "..", "docs", "pathfinder.js")
 
@@ -85,6 +85,28 @@ places.forEach(function (start) {
     var counter = {};
     var routes = pf.paretoRoutes(graph, start, end, counter);
     results.push([routes, counter.labels, counter.checked]);
+  });
+});
+process.stdout.write(JSON.stringify(results));
+"""
+
+
+# 用 Node.js 跑網頁版的路線可靠度：每組起終點的 Dijkstra 路線（最短、最省力）輸出 [routeReliability, reliabilityLines]
+NODE_RELIABILITY_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+var surveyed = pf.surveyedPlaces(JSON.parse(fs.readFileSync(process.argv[3], "utf8")));
+var graph = pf.buildGraph(data);
+var places = data.nodes.filter(function (n) { return n.type !== "junction"; }).map(function (n) { return n.id; });
+var results = [];
+places.forEach(function (start) {
+  places.forEach(function (end) {
+    if (start === end) return;
+    [false, true].forEach(function (useSlope) {
+      var r = pf.routeReliability(graph, pf.dijkstra(graph, start, end, useSlope)[0], surveyed);
+      results.push([r, pf.reliabilityLines(r)]);
+    });
   });
 });
 process.stdout.write(JSON.stringify(results));
@@ -179,6 +201,28 @@ class TestWebSameAsPython(unittest.TestCase):
         expected = [[e["from"], e["to"], e["checked"], graph.is_checked(e["from"], e["to"]),
                      graph.is_checked(e["to"], e["from"])] for e in graph.edges]
         self.assertEqual(json.loads(output.decode("utf-8")), expected)
+
+    # 網頁版的路線可靠度（實地確認公尺數、短路、樓梯、海拔實地修正的地點、顯示的兩行字），1056 組 × 2 種模式都要和 Python 版一樣
+    def test_same_reliability_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_RELIABILITY_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH,
+             config.ELEVATION_SOURCES_PATH],
+            capture_output=True, check=True,
+        ).stdout
+        web = json.loads(output.decode("utf-8"))
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        surveyed = load_surveyed()
+        places = [p for p in graph.places if graph.places[p]["type"] != "junction"]
+        expected = []
+        for start in places:
+            for end in places:
+                if start == end:
+                    continue
+                for use_slope in [False, True]:
+                    result = route_reliability(graph, dijkstra(graph, start, end, use_slope)[0], surveyed)
+                    expected.append([result, reliability_lines(result)])
+        self.assertEqual(len(web), 1056 * 2)
+        self.assertEqual(web, expected)
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
     def test_same_results_as_python(self):
@@ -283,6 +327,8 @@ class TestWebConstants(unittest.TestCase):
         self.assertEqual(float(re.search(r"var PARETO_DISTANCE_STEP = ([\d.]+);", pathfinder).group(1)), config.PARETO_DISTANCE_STEP)
         self.assertEqual(float(re.search(r"var PARETO_CLIMB_STEP = ([\d.]+);", pathfinder).group(1)), config.PARETO_CLIMB_STEP)
         self.assertEqual(json.loads(colors), config.COMPARE_COLORS)
+        # 路線可靠度的「短路」長度
+        self.assertEqual(int(re.search(r"var SHORT_ROAD_M = (\d+);", pathfinder).group(1)), config.SHORT_ROAD_M)
 
 
 class TestWebMapData(unittest.TestCase):
@@ -298,6 +344,16 @@ class TestWebMapData(unittest.TestCase):
         with open(config.MAP_DATA_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
         self.assertEqual(web_data, data, "請執行 python tools/copy_map_data.py 更新 docs/map_data.js")
+
+    # docs/elevation_sources.js（網頁版算路線可靠度用的）要和 data/elevation_sources.json 內容一樣
+    def test_elevation_sources_js_is_up_to_date(self):
+        js_path = os.path.join(os.path.dirname(__file__), "..", "docs", "elevation_sources.js")
+        with open(js_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        web_data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        with open(config.ELEVATION_SOURCES_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual(web_data, data, "請執行 python tools/copy_map_data.py 更新 docs/elevation_sources.js")
 
     # docs/scenery.js（網頁版的底圖、顏色、短名稱、名稱位置）要和 ui/scenery.py、config.py 一樣，
     # 兩個版本的地圖才會長得一樣；不一樣代表改了 Python 版的底圖卻忘了執行 python tools/copy_map_data.py

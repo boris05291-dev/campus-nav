@@ -303,7 +303,8 @@ class SidePanel(tk.Frame):
     # 「怎麼轉」是 turn_text 的結果，例如「右轉」；第一段沒有轉彎，是 None
     # distance 是實際總距離，minutes 是步行分鐘數，up、down 是總共上坡、下坡幾公尺
     # stairs 是路線上有幾段樓梯（可以不填，當作 0）
-    def show_result(self, stops, distance, minutes, up, down, stairs=0):
+    # reliability 是 reliability_lines 回傳的幾行「資料可靠度」（可以不填，不填就不顯示）
+    def show_result(self, stops, distance, minutes, up, down, stairs=0, reliability=None):
         # 總距離和步行時間放最上面，路線很長時也不用往下捲才看得到
         lines = []
         if self.use_slope():
@@ -314,6 +315,9 @@ class SidePanel(tk.Frame):
         if stairs > 0:
             lines.append("會經過 " + str(stairs) + " 段樓梯（地圖上的灰色虛線）")
         lines.append("步行時間：約 " + str(round(minutes, 1)) + " 分鐘")
+        if reliability is not None:
+            lines.append("【資料可靠度】")
+            lines.extend(reliability)
         lines.append("")
         number = 1
         previous = None

@@ -7,7 +7,8 @@ import unittest
 
 from core.graph import CampusGraph
 from core.pathfinder import dijkstra
-from core.route import build_stops, plan_route, route_via
+import config
+from core.route import build_stops, load_surveyed, plan_route, reliability_lines, route_reliability, route_via
 
 # 測試地圖放在這個測試檔旁邊（和其他測試共用）
 TEST_MAP = os.path.join(os.path.dirname(__file__), "test_map.json")
@@ -115,6 +116,59 @@ class TestPlanRoute(unittest.TestCase):
     def test_unreachable(self):
         self.assertEqual(plan_route(self.graph, "LIB", "DORM", False, None)[0], [])
         self.assertIn("沒有道路", plan_route(self.graph, "LIB", "DORM", False, None)[2])
+
+
+# 路線可靠度：用 4 個點的小地圖手算答案
+# LIB-EAT 4 公尺、EAT-GYM 3 公尺、LIB-GYM 10 公尺，三條都短於 20 公尺
+class TestRouteReliability(unittest.TestCase):
+
+    # 每個測試前重新讀小地圖，改了 checked、stairs 不會影響別的測試
+    def setUp(self):
+        self.graph = CampusGraph(TEST_MAP)
+
+    # 都沒確認過：確認 0 公尺、短路 2 段；LIB-EAT 標成確認過、EAT-GYM 標成樓梯之後重算
+    def test_small_map(self):
+        path = ["LIB", "EAT", "GYM"]
+        self.assertEqual(route_reliability(self.graph, path, set()),
+                         {"checked_m": 0, "total_m": 7, "unchecked_short": 2, "stairs": 0, "surveyed_places": 0})
+        self.graph.find_edge("LIB", "EAT")["checked"] = "2026-12-07"
+        self.graph.find_edge("EAT", "GYM")["stairs"] = True
+        # DORM 不在路線上，不算
+        result = route_reliability(self.graph, path, {"EAT", "GYM", "DORM"})
+        self.assertEqual(result, {"checked_m": 4, "total_m": 7, "unchecked_short": 1, "stairs": 1, "surveyed_places": 2})
+        # 4 / 7 = 57.14%
+        self.assertEqual(reliability_lines(result),
+                         ["實地確認過的路：4 / 7 公尺（57%）", "未確認的短路 1 段、樓梯 1 段", "海拔實地修正的地點 2 個"])
+
+    # 路線只有一個點或是空的：長度 0，百分比不顯示，不能除以 0
+    def test_empty_route(self):
+        for path in [[], ["LIB"]]:
+            result = route_reliability(self.graph, path, {"LIB"})
+            self.assertEqual(result["total_m"], 0)
+            self.assertEqual(reliability_lines(result)[0], "實地確認過的路：0 / 0 公尺")
+
+    # 起點等於終點（宿舍 → 7-11 → 宿舍那種）：同一個地點經過兩次，只算一次
+    def test_same_place_counted_once(self):
+        result = route_reliability(self.graph, ["LIB", "EAT", "LIB"], {"LIB"})
+        self.assertEqual(result["surveyed_places"], 1)
+        self.assertEqual(result["total_m"], 8)
+
+    # 剛好 20 公尺不算短路（要「短於」SHORT_ROAD_M）
+    def test_short_road_limit(self):
+        self.graph.find_edge("LIB", "GYM")["distance"] = config.SHORT_ROAD_M
+        self.assertEqual(route_reliability(self.graph, ["LIB", "GYM"], set())["unchecked_short"], 0)
+
+    # .5 要進位（Python 的 round(0.5) 是 0，網頁版 Math.round 是 1，兩邊要一樣）
+    def test_percent_rounds_half_up(self):
+        lines = reliability_lines({"checked_m": 1, "total_m": 8, "unchecked_short": 0, "stairs": 0, "surveyed_places": 0})
+        self.assertEqual(lines[0], "實地確認過的路：1 / 8 公尺（13%）")
+
+    # 真的資料：elevation_sources.json 有 17 個地點有 survey 值
+    def test_load_surveyed(self):
+        surveyed = load_surveyed()
+        self.assertEqual(len(surveyed), 17)
+        self.assertIn("J", surveyed)
+        self.assertNotIn("A", surveyed)
 
 
 if __name__ == "__main__":

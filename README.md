@@ -74,6 +74,18 @@
 - 螢幕比較小時（例如 1366 寬的筆電、投影機），地圖會自動縮小
 - 地圖資料檔不見或格式錯誤時，會跳出視窗用中文說明原因，例如「JSON 格式有錯：第 12 行」
 
+### 7. 路線資料可靠度
+地圖上的坡度大多來自衛星資料，只有一部分道路實地走過、確認過（見「五、地圖資料」的 `checked`）。所以找到路線後，結果區除了距離和時間，也會告訴使用者這條路線的資料有多可靠：
+
+- **實地確認過的路**：路線經過的路裡，標了 `checked` 的總共幾公尺、佔整條路線幾 %
+- **未確認的短路**：沒確認過、又短於 20 公尺（`config.SHORT_ROAD_M`）的路有幾段。短路的高度差只有幾公尺，衛星海拔差一點點，算出來的坡度就差很多，最不可靠
+- **樓梯**：路線上有幾段樓梯
+- **海拔實地修正的地點**：路線經過的地點裡，海拔依實地確認修正過（`data/elevation_sources.json` 有 `survey` 欄位）的有幾個。注意這些大多是「實地確認坡度約幾 %」後推算的，不是拿儀器量到的海拔
+
+計算在 `core/route.py` 的 `route_reliability`，網頁版是 `docs/pathfinder.js` 的 `routeReliability`；1056 組起終點、最短和最省力兩種模式下，兩版的結果都一樣（`test_web_pathfinder.py`）。百分比用「加 0.5 取整數」四捨五入，因為 Python 的 `round(0.5)` 是 0、JavaScript 的 `Math.round(0.5)` 是 1，兩邊寫法不同會差 1%。
+
+![F 教學大樓到 L 無人機足球：663 公尺裡有 410 公尺實地確認過（62%）](docs/images/reliability.png)
+
 ## 三、執行方式
 
 **執行環境**：Python 3。只用 Python 內建的功能（`tkinter`、`json`、`heapq`、`math`、`time`、`unittest`），**不用安裝任何套件**。
@@ -107,7 +119,7 @@ campus-nav/
 │   ├── graph.py         CampusGraph 類別：讀 JSON、建鄰接表、算每段路的花費（含坡度）、搜尋地點
 │   ├── pathfinder.py    三種演算法：dijkstra、a_star、bellman_ford；多目標的 pareto_routes
 │   └── route.py         檢查使用者的輸入、途經點、整理導航步驟、判斷方向和轉彎、
-│                        算上下坡、整理 Pareto 路線、比較三種演算法
+│                        算上下坡、路線資料可靠度、整理 Pareto 路線、比較三種演算法
 ├── ui/                  畫面的部分（tkinter）
 │   ├── app.py           主視窗：把地圖和面板組起來，按下按鈕時呼叫 core 的函式
 │   ├── map_view.py      地圖畫布：畫道路、地點、路線、圖例
@@ -115,14 +127,14 @@ campus-nav/
 │   └── side_panel.py    右邊面板：輸入框、推薦清單、按鈕、結果顯示
 ├── tools/               檢查資料用的小工具（導航程式不會用到）
 │   ├── split_roads.py   把道路切成約 10 公尺一小段，存成 data/road_pieces.json
-│   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js，底圖（ui/scenery.py）複製成 docs/scenery.js
+│   ├── copy_map_data.py 把 data/map_data.json、elevation_sources.json 複製成網頁版用的 docs/map_data.js、elevation_sources.js，底圖（ui/scenery.py）複製成 docs/scenery.js
 │   ├── fetch_elevation.py 向三個地形資料來源查海拔、平滑、取中位數，寫回 map_data.json
 │   ├── benchmark.py     規模實驗：校園、10 公尺小段、方格地圖上比較三種演算法，畫 docs/images/benchmark.svg
 │   ├── check_survey.py  讀實地量測表，修正氣壓漂移、歸零，算各來源的誤差；--apply 把量測值寫回地圖
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
-├── tests/               unittest 測試（共 115 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
+├── tests/               unittest 測試（共 123 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -132,6 +144,7 @@ campus-nav/
     ├── slides/          期末報告的互動簡報（13 頁，→ ← 換頁）
     ├── images/          README 用的截圖和動畫
     ├── scenery.js       底圖形狀和地圖樣式（由 tools/copy_map_data.py 從 ui/scenery.py、config.py 產生）
+    ├── elevation_sources.js 海拔來源和實地修正值，算路線可靠度用（由 tools/copy_map_data.py 產生）
     └── map_data.js      地圖資料（由 tools/copy_map_data.py 產生，改資料後要執行一次）
 ```
 
@@ -606,7 +619,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **115 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **123 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -616,10 +629,10 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | `test_pareto.py` | Pareto 路線：兩兩互不支配；距離最小的那條 = Dijkstra 最短距離、爬升最小的那條 = 用爬升當權重的 Dijkstra；在兩張小地圖上和「列出所有簡單路徑」的暴力法結果一樣；起點等於終點、走不到、打錯字 |
 | `test_benchmark.py` | 規模實驗用的地圖：方格地圖和 10 公尺小段地圖上三種演算法的花費一樣；A\* 的估計值可採納、一致；最小平方法和標準差算得對 |
 | `test_survey.py` | 實地量測表的欄位、BOM、要量的點都在、回到起點；氣壓漂移修正和歸零（用知道答案的假資料）；`--apply` 只換量到的地點的海拔（在暫存的複本上測）；打錯的時間（09:99）、`nan`／`inf` 的海拔要報錯；海拔 API 回傳的筆數不對或有 NaN 要報錯 |
-| `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
+| `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎）；路線可靠度（小地圖手算：確認公尺數、短路、樓梯、同一個地點只算一次、空路線不除以 0、百分比 .5 進位） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
 | `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺、實地確認過（`checked`）的道路和日期跟記錄一樣、樓梯都標了 `checked` |
-| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣；每條路的 `checked` 日期和 `isChecked` 兩版一樣 |
+| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣；每條路的 `checked` 日期和 `isChecked` 兩版一樣；1056 組 × 兩種模式的路線可靠度和顯示的字兩版一樣；`docs/elevation_sources.js` 和 `data/` 的一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖、`pareto_map.json` 是 8 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
 

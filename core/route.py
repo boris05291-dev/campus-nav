@@ -8,10 +8,12 @@
 # - route_summary：整條路線的實際距離、總共上坡幾公尺、下坡幾公尺
 # - walk_minutes：整條路線的步行時間（上坡越陡越慢、緩下坡稍微快）
 # - stairs_count：路線上有幾段樓梯
+# - load_surveyed、route_reliability、reliability_lines：路線的資料有多可靠（實地確認過多少、短路、海拔實地修正的地點）
 # - pareto_summary：整理 Pareto 路線（每條的距離、爬升、步行時間，和最短路線相比多走幾公尺、少爬幾公尺）
 # - compare_algorithms：同一段路用 Dijkstra、A*、Bellman-Ford 各找一次，比較它們的差別（含搜尋過程，給動畫用）
 # 這裡只做計算，不碰 tkinter，所以可以直接用 unittest 測試。
 
+import json
 import math
 import time
 
@@ -190,6 +192,52 @@ def stairs_count(graph, path):
         if graph.is_stairs(path[i], path[i + 1]):
             count = count + 1
     return count
+
+
+# 讀 data/elevation_sources.json，回傳「海拔有 survey 值」的地點 id 集合
+# survey 是依實地確認的坡度推算、或實地量測寫回的海拔（見 tools/check_survey.py），比只用衛星資料可靠
+def load_surveyed(file_path=config.ELEVATION_SOURCES_PATH):
+    with open(file_path, "r", encoding="utf-8") as f:
+        places = json.load(f)["places"]
+    return {place_id for place_id, values in places.items() if "survey" in values}
+
+
+# 算出一條路線的資料有多可靠，回傳字典：
+#   checked_m 實地確認過的路總長（公尺）、total_m 路線總長、
+#   unchecked_short 沒確認過又短於 config.SHORT_ROAD_M 的路有幾段、stairs 樓梯幾段、
+#   surveyed_places 經過的地點裡，海拔依實地修正過（在 surveyed 裡）的有幾個（同一個地點經過兩次只算一次）
+# surveyed 是 load_surveyed 回傳的集合；路線只有一個點或是空的，長度都是 0，不會除以 0（這裡不做除法）
+def route_reliability(graph, path, surveyed):
+    checked_m = 0
+    total_m = 0
+    unchecked_short = 0
+    for i in range(len(path) - 1):
+        distance = graph.distance_between(path[i], path[i + 1])
+        total_m = total_m + distance
+        if graph.is_checked(path[i], path[i + 1]):
+            checked_m = checked_m + distance
+        elif distance < config.SHORT_ROAD_M:
+            unchecked_short = unchecked_short + 1
+    return {
+        "checked_m": checked_m,
+        "total_m": total_m,
+        "unchecked_short": unchecked_short,
+        "stairs": stairs_count(graph, path),
+        "surveyed_places": len(set(path) & set(surveyed)),
+    }
+
+
+# 把 route_reliability 的結果寫成結果區要顯示的三行字（面板不寬，每行短一點）（桌面版和網頁版都用這個寫法，測試會比對）
+# 百分比用「乘 100、加 0.5、取整數」四捨五入：Python 的 round 遇到 .5 會取偶數，和網頁版 Math.round 不一樣
+def reliability_lines(reliability):
+    checked_m = reliability["checked_m"]
+    total_m = reliability["total_m"]
+    first = "實地確認過的路：" + str(checked_m) + " / " + str(total_m) + " 公尺"
+    if total_m > 0:
+        first = first + "（" + str(math.floor(checked_m * 100 / total_m + 0.5)) + "%）"
+    return [first,
+            "未確認的短路 " + str(reliability["unchecked_short"]) + " 段、樓梯 " + str(reliability["stairs"]) + " 段",
+            "海拔實地修正的地點 " + str(reliability["surveyed_places"]) + " 個"]
 
 
 # 把 pareto_routes 的結果整理成畫面要顯示的資料，每條路線一筆字典：

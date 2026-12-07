@@ -1,5 +1,5 @@
 # tools/copy_map_data.py
-# 負責：把 data/map_data.json 複製成網頁版用的 docs/map_data.js，
+# 負責：把 data/map_data.json 複製成網頁版用的 docs/map_data.js（data/elevation_sources.json 也一樣複製成 docs/elevation_sources.js），
 #       並把 Python 版的底圖（ui/scenery.py）和地圖樣式（config.py）複製成 docs/scenery.js，
 #       網頁版和 Python 版才會用同一份資料畫出一樣的地圖。
 # 為什麼不直接讀 JSON：直接雙擊打開 HTML（網址是 file://）時，瀏覽器不准用 fetch 讀檔案，
@@ -23,6 +23,11 @@ SOURCE = config.MAP_DATA_PATH   # 地圖資料的路徑只在 config.py 寫一�
 TARGET = os.path.join(ROOT, "docs", "map_data.js")
 
 HEADER = "// 由 tools/copy_map_data.py 從 data/map_data.json 產生，不要直接改這個檔案\nvar MAP_DATA = "
+
+# 海拔來源和實地修正值（survey），網頁版算路線可靠度用
+ELEVATION_SOURCE = config.ELEVATION_SOURCES_PATH
+ELEVATION_TARGET = os.path.join(ROOT, "docs", "elevation_sources.js")
+ELEVATION_HEADER = "// 由 tools/copy_map_data.py 從 data/elevation_sources.json 產生，不要直接改這個檔案\nvar ELEVATION_SOURCES = "
 
 SCENERY_TARGET = os.path.join(ROOT, "docs", "scenery.js")
 SCENERY_HEADER = ("// 由 tools/copy_map_data.py 從 ui/scenery.py 和 config.py 產生，不要直接改這個檔案\n"
@@ -62,14 +67,15 @@ def scenery_js_text():
     return SCENERY_HEADER + json.dumps(scenery_data(), ensure_ascii=False) + ";\n"
 
 
-# 讀 JSON、先確定格式沒錯，再包成 JS 寫出去
+# 讀 JSON、先確定格式沒錯，再包成 JS 寫出去（地圖資料和海拔來源各一個檔案）
 def main():
-    with open(SOURCE, "r", encoding="utf-8") as f:
-        text = f.read()
-    json.loads(text)   # JSON 有錯就在這裡停下來，不要寫出壞掉的檔案
-    with open(TARGET, "w", encoding="utf-8", newline="\n") as f:
-        f.write(HEADER + text.strip() + ";\n")
-    print("已更新 " + os.path.normpath(TARGET))
+    for source, target, header in [(SOURCE, TARGET, HEADER), (ELEVATION_SOURCE, ELEVATION_TARGET, ELEVATION_HEADER)]:
+        with open(source, "r", encoding="utf-8") as f:
+            text = f.read()
+        json.loads(text)   # JSON 有錯就在這裡停下來，不要寫出壞掉的檔案
+        with open(target, "w", encoding="utf-8", newline="\n") as f:
+            f.write(header + text.strip() + ";\n")
+        print("已更新 " + os.path.normpath(target))
     with open(SCENERY_TARGET, "w", encoding="utf-8", newline="\n") as f:
         f.write(scenery_js_text())
     print("已更新 " + os.path.normpath(SCENERY_TARGET))
