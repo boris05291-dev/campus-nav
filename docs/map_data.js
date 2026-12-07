@@ -85,7 +85,7 @@ var MAP_DATA = {
       "y": 100,
       "lat": 22.905649,
       "lng": 120.466072,
-      "elevation": 139.3,
+      "elevation": 128.1,
       "floors": {
         "3F": ["國貿", "會計"],
         "4F": ["國企", "行銷"]
@@ -824,7 +824,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905729,
       "lng": 120.466194,
-      "elevation": 135.0
+      "elevation": 126.7
     },
     {
       "id": "jR42",
@@ -934,7 +934,7 @@ var MAP_DATA = {
       "y": 95,
       "lat": 22.905133,
       "lng": 120.465962,
-      "elevation": 140.6
+      "elevation": 133.7
     },
     {
       "id": "jN3",
@@ -954,7 +954,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905765,
       "lng": 120.466201,
-      "elevation": 134.3
+      "elevation": 126.3
     },
     {
       "id": "jN5",
@@ -964,7 +964,7 @@ var MAP_DATA = {
       "y": 103,
       "lat": 22.905371,
       "lng": 120.466056,
-      "elevation": 141.1
+      "elevation": 130.9
     },
     {
       "id": "jN6",
