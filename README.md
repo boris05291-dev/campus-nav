@@ -144,9 +144,10 @@ campus-nav/
 │   ├── benchmark.py     規模實驗：校園、10 公尺小段、方格地圖上比較三種演算法，畫 docs/images/benchmark.svg
 │   ├── check_survey.py  讀實地量測表，修正氣壓漂移、歸零，算各來源的誤差；--apply 把量測值寫回地圖
 │   ├── make_report.py   把這份 README 和 report/ 的 .md 轉成 Word 和 PDF（要有 Microsoft Word）
+│   ├── make_video_assets.py 從影片腳本產生字幕檔、配音稿和標題卡圖片（report/影片素材/）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
-├── tests/               unittest 測試（共 124 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
+├── tests/               unittest 測試（共 129 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
 ├── report/              書面報告：期末報告、企劃書、程式說明、影片介紹腳本（.md 是正本，.docx、.pdf 由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -632,7 +633,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **124 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **129 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -643,6 +644,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | `test_benchmark.py` | 規模實驗用的地圖：方格地圖和 10 公尺小段地圖上三種演算法的花費一樣；A\* 的估計值可採納、一致；最小平方法和標準差算得對 |
 | `test_survey.py` | 實地量測表的欄位、BOM、要量的點都在、回到起點；氣壓漂移修正和歸零（用知道答案的假資料）；`--apply` 只換量到的地點的海拔、標上 `measured`（在暫存的複本上測）；打錯的時間（09:99）、`nan`／`inf` 的海拔要報錯；海拔 API 回傳的筆數不對或有 NaN 要報錯 |
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎）；路線可靠度（小地圖手算：確認公尺數、短路、樓梯、同一個地點只算一次、空路線不除以 0、百分比 .5 進位） |
+| `test_video_assets.py` | 影片素材：讀腳本的 8 段時間接得起來、字幕時間照順序不超出各段、數字換國字（一千零五十六、一百一十）、配音稿沒有阿拉伯數字 |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
 | `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺、實地確認過（`checked`）的道路和日期跟記錄一樣、樓梯都標了 `checked` |
 | `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣；每條路的 `checked` 日期和 `isChecked` 兩版一樣；1056 組 × 兩種模式的路線可靠度和顯示的字兩版一樣；`docs/elevation_sources.js` 和 `data/` 的一樣；品質儀表板的確認率、樓梯、短路、海拔三種來源和 Python 算的一樣 |
