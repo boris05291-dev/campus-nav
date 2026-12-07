@@ -115,7 +115,7 @@ var MAP_DATA = {
       "y": 118,
       "lat": 22.904498,
       "lng": 120.466047,
-      "elevation": 135.1,
+      "elevation": 138.4,
       "floors": {
         "1F": ["學餐"],
         "2F": ["學餐"],
@@ -944,7 +944,7 @@ var MAP_DATA = {
       "y": 119,
       "lat": 22.904626,
       "lng": 120.466072,
-      "elevation": 133.7
+      "elevation": 137.0
     },
     {
       "id": "jN4",
