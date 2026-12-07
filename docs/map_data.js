@@ -404,7 +404,7 @@ var MAP_DATA = {
       "y": 354,
       "lat": 22.904204,
       "lng": 120.467788,
-      "elevation": 121.4
+      "elevation": 121.9
     },
     {
       "id": "jR6",
@@ -474,7 +474,7 @@ var MAP_DATA = {
       "y": 284,
       "lat": 22.904468,
       "lng": 120.467297,
-      "elevation": 130.7
+      "elevation": 130.0
     },
     {
       "id": "jR13",
@@ -524,7 +524,7 @@ var MAP_DATA = {
       "y": 289,
       "lat": 22.904591,
       "lng": 120.46735,
-      "elevation": 130.8
+      "elevation": 130.0
     },
     {
       "id": "jR17",
@@ -584,7 +584,7 @@ var MAP_DATA = {
       "y": 379,
       "lat": 22.904339,
       "lng": 120.467993,
-      "elevation": 119.9
+      "elevation": 120.6
     },
     {
       "id": "jR23",
@@ -1034,7 +1034,7 @@ var MAP_DATA = {
       "y": 373,
       "lat": 22.904273,
       "lng": 120.467939,
-      "elevation": 120.4
+      "elevation": 120.9
     },
     {
       "id": "jP2",
@@ -1331,6 +1331,7 @@ var MAP_DATA = {
       "from": "jR18",
       "to": "jR17",
       "distance_m": 44,
+      "stairs": true,
       "path": [
         [699, 258],
         [697, 254],
@@ -1353,6 +1354,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jR20",
       "distance_m": 35,
+      "stairs": true,
       "path": [
         [691, 250],
         [689, 242],
