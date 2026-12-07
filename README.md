@@ -56,13 +56,14 @@
   - 右邊有按鈕可以重播某一種，或三種再依序播一次
 - 右邊用**長條圖**比較「檢查道路次數」和「平均花的時間」，下面再列出路線長度、處理了幾個地點等數字，最後寫出結論
 
-![搜尋過程動畫：C 行政大樓到 16 教職員停車場，Dijkstra 處理 43 個地點、A* 只要 10 個、Bellman-Ford 跑 8 輪](docs/images/compare.gif)
+![搜尋過程動畫：C 行政大樓到 16 教職員停車場，Dijkstra 處理 43 個地點、A* 只要 11 個、Bellman-Ford 跑 8 輪](docs/images/compare.gif)
 
 ![比較結果：三種都播完後，右邊的長條圖](docs/images/compare.png)
 
 ### 5. 網頁版與互動簡報
 
 - **網頁版**：<https://boris05291-dev.github.io/campus-nav/>，用 JavaScript 照 Python 版改寫，一樣有最省力路線和三種演算法比較動畫，手機也能用；沒有網路時直接雙擊 `docs/index.html` 也能打開
+- 網頁版的地圖和 Python 版一樣：底圖（OpenStreetMap 的建築、湖、操場外框和樹）直接用 Python 版 `ui/scenery.py` 的資料（`tools/copy_map_data.py` 產生 `docs/scenery.js`）；地點名稱也照 Python 版的排法，用短名稱、加白底，試 8 個位置挑不會蓋到別的名稱的那個。道路粗細和名稱大小固定用螢幕像素，大螢幕地圖跟著變大，手機、平板上地圖可以左右滑，字也不會縮小，畫好路線會自動捲到路線的位置
 - 網頁版的三種演算法和 Python 版跑 1056 組起終點、兩種模式，路線和搜尋過程都一模一樣；Pareto 路線也是 1056 組都一樣（有自動測試檢查）
 - **互動簡報**：<https://boris05291-dev.github.io/campus-nav/slides/>（沒有網路時雙擊 `docs/slides/index.html`），13 頁，期末報告用。可以在簡報裡一步一步看 Dijkstra 擴散、讓 A* 和 Dijkstra 並排同時跑、切換最短和最省力路線。→ ← 換頁，F 全螢幕
 
@@ -114,22 +115,23 @@ campus-nav/
 │   └── side_panel.py    右邊面板：輸入框、推薦清單、按鈕、結果顯示
 ├── tools/               檢查資料用的小工具（導航程式不會用到）
 │   ├── split_roads.py   把道路切成約 10 公尺一小段，存成 data/road_pieces.json
-│   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js
+│   ├── copy_map_data.py 把 data/map_data.json 複製成網頁版用的 docs/map_data.js，底圖（ui/scenery.py）複製成 docs/scenery.js
 │   ├── fetch_elevation.py 向三個地形資料來源查海拔、平滑、取中位數，寫回 map_data.json
 │   ├── benchmark.py     規模實驗：校園、10 公尺小段、方格地圖上比較三種演算法，畫 docs/images/benchmark.svg
 │   ├── check_survey.py  讀實地量測表，修正氣壓漂移、歸零，算各來源的誤差；--apply 把量測值寫回地圖
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
-├── tests/               unittest 測試（共 112 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
+├── tests/               unittest 測試（共 113 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
     ├── pathfinder.js    三種演算法、Pareto 路線和坡度，和 Python 版結果相同
-    ├── map.js           畫校園地圖（主頁和簡報共用）
+    ├── map.js           畫校園地圖（主頁和簡報共用；底圖、名稱的排法和 Python 版一樣，道路和名稱用螢幕像素，視窗大小不同都清楚）
     ├── animate.js       搜尋過程動畫（主頁和簡報共用）
     ├── slides/          期末報告的互動簡報（13 頁，→ ← 換頁）
     ├── images/          README 用的截圖和動畫
+    ├── scenery.js       底圖形狀和地圖樣式（由 tools/copy_map_data.py 從 ui/scenery.py、config.py 產生）
     └── map_data.js      地圖資料（由 tools/copy_map_data.py 產生，改資料後要執行一次）
 ```
 
@@ -586,7 +588,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **112 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **113 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -599,7 +601,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
 | `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺 |
-| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來 |
+| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖、`pareto_map.json` 是 8 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
 

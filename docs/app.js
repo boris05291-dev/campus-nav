@@ -184,6 +184,19 @@ function showPath(path) {
   clearRoute();
   drawRoute(graph, routeLayer, path, "#D7262B", 6, true);   // map.js
   drawEnds(graph, routeLayer, path);
+  scrollToPath(path);
+}
+
+// 手機、平板上地圖比螢幕寬，要左右滑動才看得完；畫好路線後，把地圖捲到路線的中間，不用自己找
+// 地圖整張放得下（電腦）時 scrollWidth 等於 clientWidth，捲動不會有作用
+function scrollToPath(path) {
+  var box = svg.parentNode;   // .map-scroll
+  if (box.scrollWidth <= box.clientWidth) return;
+  var xs = path.map(function (id) { return graph.places[id].x; });
+  var view = svg.viewBox.baseVal;
+  var middle = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+  var scale = svg.getBoundingClientRect().width / view.width;   // 1 個地圖座標 = 幾個螢幕像素
+  box.scrollTo({ left: (middle - view.x) * scale - box.clientWidth / 2, behavior: "smooth" });
 }
 
 // 按下「列出所有選擇」：找出起點到終點的所有 Pareto 路線（對應 Python 版 list_choices），
@@ -290,7 +303,7 @@ function compare() {
 // 資料用 <script> 載入而不是 fetch，直接雙擊打開 HTML、沒有網路也能用
 try {
   graph = buildGraph(MAP_DATA);
-  routeLayer = drawCampusMap(svg, graph, pickFromMap);   // 畫地圖（map.js），回傳放路線和動畫的圖層
+  routeLayer = drawCampusMap(svg, graph, pickFromMap, { screen: true });   // 畫地圖（map.js），回傳放路線和動畫的圖層；道路和名稱用螢幕像素，視窗大小改變也一樣清楚
   player = makeSearchPlayer(graph, routeLayer, showStatus);
   // 起點選好跳到終點；途經點選好也跳到終點；終點選好直接找路線（和 Python 版一樣）
   setupSearchBox(startInput, function () { endInput.focus(); });

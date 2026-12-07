@@ -278,6 +278,15 @@ class TestWebMapData(unittest.TestCase):
             data = json.load(f)
         self.assertEqual(web_data, data, "請執行 python tools/copy_map_data.py 更新 docs/map_data.js")
 
+    # docs/scenery.js（網頁版的底圖、顏色、短名稱、名稱位置）要和 ui/scenery.py、config.py 一樣，
+    # 兩個版本的地圖才會長得一樣；不一樣代表改了 Python 版的底圖卻忘了執行 python tools/copy_map_data.py
+    def test_scenery_js_is_up_to_date(self):
+        from tools.copy_map_data import scenery_js_text
+        js_path = os.path.join(os.path.dirname(__file__), "..", "docs", "scenery.js")
+        with open(js_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(text, scenery_js_text(), "請執行 python tools/copy_map_data.py 更新 docs/scenery.js")
+
 
 if __name__ == "__main__":
     unittest.main()
