@@ -444,7 +444,7 @@ var MAP_DATA = {
       "y": 260,
       "lat": 22.902857,
       "lng": 120.466891,
-      "elevation": 132.2
+      "elevation": 131.0
     },
     {
       "id": "jR10",
@@ -2252,6 +2252,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jN13",
       "distance_m": 38,
+      "stairs": true,
       "path": [
         [691, 250],
         [687, 258],
