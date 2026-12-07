@@ -16,7 +16,7 @@
 # 用法（在專案資料夾裡）：
 #   python tools/check_survey.py          只顯示結果，不改任何檔案
 #   python tools/check_survey.py --apply  把修正後的量測值寫回 data/map_data.json 的 elevation，
-#                                          並在 data/elevation_sources.json 那個地點加 "survey" 欄位
+#                                          並在 data/elevation_sources.json 那個地點加 "survey" 欄位和 "measured": true
 # 寫回後要執行 python tools/copy_map_data.py，網頁版的資料才會一起更新。
 
 import csv
@@ -148,6 +148,8 @@ def apply(survey):
         saved = json.load(f)
     for place, height in heights.items():
         saved["places"][place]["survey"] = height
+        # 標記「這是真的量到的」，和「依實地坡度推算」的 survey 分開（品質儀表板分開算）
+        saved["places"][place]["measured"] = True
     saved["說明"] = saved["說明"].split("（有 survey")[0] + \
         "（有 survey 欄位的地點是實地量測、修正漂移和歸零後的值，map_data.json 用它取代中位數；見 tools/check_survey.py）"
 

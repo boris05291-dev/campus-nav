@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>資料品質｜校園最短路徑導航</title>
+  <style>
+    /* 顏色和主頁（index.html）一樣：深綠路牌、淺綠灰底 */
+    :root { --sign: #1E4634; --paper: #E8EDDF; --ink: #1C2A22; --muted: #56685C; --checked: #1565C0; --unchecked: #E8A33D; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink);
+           font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; line-height: 1.7; }
+    a { color: var(--sign); text-underline-offset: 3px; }
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 900; color: var(--sign); line-height: 1.2; }
+    h2 { margin: 36px 0 12px; font-size: 1.3rem; color: var(--sign); }
+    .lead { margin: 6px 0 0; color: var(--muted); }
+    #error { padding: 12px 16px; background: #fff; border: 2px solid #C62828; border-radius: 8px; color: #C62828; font-weight: 700; }
+
+    /* 數字卡片：大數字 + 下面一行說明 */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px 18px; }
+    .card b { display: block; font-size: 2.2rem; font-weight: 900; line-height: 1.2; color: var(--sign); }
+    .card span { color: var(--muted); font-size: .95rem; }
+    .note { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+
+    /* 地圖：手機上可以左右滑 */
+    .map-box { background: #F4F6EF; border-radius: 14px; overflow: hidden; }
+    .map-scroll { overflow-x: auto; }
+    #map { display: block; width: 100%; min-width: 900px; height: auto; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 16px 12px; font-size: .9rem; color: var(--muted); border-top: 1px solid #dfe5d6; }
+    .line { display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 6px; vertical-align: 3px; }
+
+    /* 待實測：虛線框，看得出還沒有數字 */
+    .pending { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .pending section { border: 2px dashed #9AA89C; border-radius: 12px; padding: 14px 18px; background: rgba(255, 255, 255, .5); }
+    .pending h3 { margin: 0; font-size: 1.05rem; }
+    .pending .todo { margin: 4px 0 8px; font-size: 1.6rem; font-weight: 900; color: var(--muted); }
+    .pending p { margin: 0; font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>資料品質儀表板</h1>
+    <p class="lead">地圖資料有多少是實地確認過的、海拔從哪裡來。數字都是從 map_data.js 和 elevation_sources.js 即時算出來的。
+      <a href="index.html">← 回到導航</a></p>
+    <p id="error" hidden></p>
+
+    <h2>道路</h2>
+    <div class="cards">
+      <div class="card" id="road-count"></div>
+      <div class="card" id="road-length"></div>
+      <div class="card" id="stairs"></div>
+      <div class="card" id="short"></div>
+    </div>
+    <p class="note">「實地確認」包含確認坡度、確認是樓梯、確認地圖數字本來就對（map_data.json 的 checked 欄位）。
+      短路的高度差只有幾公尺，衛星海拔差一點點坡度就差很多，所以沒確認過的短路最不可靠。</p>
+
+    <h2>海拔（共 <span id="place-total"></span> 個地點）</h2>
+    <div class="cards">
+      <div class="card" id="measured"></div>
+      <div class="card" id="corrected"></div>
+      <div class="card" id="satellite"></div>
+    </div>
+    <p class="note">三種分開算：「實際量測」是用手機氣壓高度計量、經 tools/check_survey.py 修正後寫回的值；
+      「依實地坡度修正」是實地確認坡度約幾 % 後，從相鄰地點推算的值，不是儀器量到的；
+      其他地點用三個衛星地形資料的中位數。</p>
+
+    <h2>哪些路實地確認過</h2>
+    <div class="map-box">
+      <div class="map-scroll">
+        <svg id="map" role="img" aria-label="校園地圖：藍色是實地確認過的路，橘黃色是還沒確認的路"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="line" style="background:var(--checked)"></i>實地確認過</span>
+        <span><i class="line" style="background:var(--unchecked)"></i>還沒確認（坡度只來自衛星資料）</span>
+        <span>滑鼠移到路上可以看是哪條路、哪天確認</span>
+      </div>
+    </div>
+
+    <h2>還不能算的（要實地走過才有數字）</h2>
+    <div class="pending">
+      <section>
+        <h3>路線成功抵達率</h3>
+        <p class="todo">待實測</p>
+        <p>挑 N 條路線（例如 10 條，長短、上下坡都要有），只看程式的導航步驟走，記下有沒有順利走到終點。成功次數 ÷ N。</p>
+      </section>
+      <section>
+        <h3>平均距離誤差</h3>
+        <p class="todo">待實測</p>
+        <p>走同樣的路線時，用手機的運動記錄 app 記下實際走的距離，和程式算的距離相減，取絕對值再平均。</p>
+      </section>
+      <section>
+        <h3>平均時間誤差</h3>
+        <p class="todo">待實測</p>
+        <p>拿計時器走 N 條路線，記下實際花了幾分鐘，和程式的「步行時間」相減，取絕對值再平均；上坡多的路線要分開看。</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="map_data.js"></script>
+  <script src="elevation_sources.js"></script>
+  <script src="pathfinder.js"></script>
+  <script src="scenery.js"></script>
+  <script src="map.js"></script>
+  <script src="quality.js"></script>
+</body>
+</html>

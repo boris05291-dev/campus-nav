@@ -113,6 +113,15 @@ process.stdout.write(JSON.stringify(results));
 """
 
 
+# 用 Node.js 跑網頁版品質儀表板的 dataQuality（真正的地圖和海拔來源）
+NODE_QUALITY_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var graph = pf.buildGraph(JSON.parse(fs.readFileSync(process.argv[2], "utf8")));
+process.stdout.write(JSON.stringify(pf.dataQuality(graph, JSON.parse(fs.readFileSync(process.argv[3], "utf8")))));
+"""
+
+
 # 用 Node.js 讀網頁版的道路：每條路輸出 [from, to, checked, isChecked(from, to), isChecked(to, from)]
 NODE_CHECKED_SCRIPT = """
 var fs = require("fs");
@@ -223,6 +232,36 @@ class TestWebSameAsPython(unittest.TestCase):
                     expected.append([result, reliability_lines(result)])
         self.assertEqual(len(web), 1056 * 2)
         self.assertEqual(web, expected)
+
+    # 品質儀表板的數字（確認率、樓梯、短路、海拔三種來源）要和 Python 直接從資料算的一樣
+    def test_same_quality_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_QUALITY_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH,
+             config.ELEVATION_SOURCES_PATH],
+            capture_output=True, check=True,
+        ).stdout
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        with open(config.ELEVATION_SOURCES_PATH, "r", encoding="utf-8") as f:
+            sources = json.load(f)["places"]
+        checked = [e for e in graph.edges if e["checked"] is not None]
+        surveyed = [p for p in graph.places if "survey" in sources.get(p, {})]
+        measured = [p for p in surveyed if sources[p].get("measured") is True]
+        expected = {
+            "roads": len(graph.edges),
+            "checked_roads": len(checked),
+            "total_m": sum(e["distance"] for e in graph.edges),
+            "checked_m": sum(e["distance"] for e in checked),
+            "stairs": sum(1 for e in graph.edges if e["stairs"]),
+            "unchecked_short": sum(1 for e in graph.edges if e["checked"] is None and e["distance"] < config.SHORT_ROAD_M),
+            "places": len(graph.places),
+            "measured": len(measured),
+            "corrected": len(surveyed) - len(measured),
+            "satellite": len(graph.places) - len(surveyed),
+        }
+        self.assertEqual(json.loads(output.decode("utf-8")), expected)
+        # README「五、地圖資料」寫的數字：130 條裡 34 條確認過；17 個地點依實地坡度修正，還沒有實際量測
+        self.assertEqual((expected["roads"], expected["checked_roads"]), (130, 34))
+        self.assertEqual((expected["measured"], expected["corrected"]), (0, 17))
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
     def test_same_results_as_python(self):

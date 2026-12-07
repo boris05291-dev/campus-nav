@@ -148,6 +148,7 @@ class TestApply(unittest.TestCase):
         with open(check_survey.SOURCES_PATH, "r", encoding="utf-8") as f:
             original = json.load(f)["places"]
         self.assertEqual(places["J"]["survey"], 150.0)
+        self.assertIs(places["J"]["measured"], True)   # 量到的要標 measured，儀表板才分得出「實際量測」
         # 沒量到的地點（J、A 以外）完全不變：本來沒有 survey 的不會多出來，實地確認過的也不會被改掉
         for place_id in original:
             if place_id not in ("J", "A"):

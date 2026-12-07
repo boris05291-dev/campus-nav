@@ -478,6 +478,34 @@ function stairsCount(graph, path) {
   return count;
 }
 
+// 整張地圖的資料品質（品質儀表板 docs/quality.js 用；tests/test_web_pathfinder.py 和 Python 算的比對）
+// sources 是 ELEVATION_SOURCES。回傳：
+//   roads 道路幾條、checked_roads 實地確認過幾條、total_m 道路總長、checked_m 確認過的總長、
+//   stairs 樓梯幾段、unchecked_short 沒確認過又短於 SHORT_ROAD_M 的路幾段、
+//   places 地點幾個、measured 海拔實際量測（survey 而且 measured: true）、
+//   corrected 依實地坡度修正（有 survey 但不是量測）、satellite 只用衛星資料（沒有 survey）
+function dataQuality(graph, sources) {
+  var q = { roads: graph.edges.length, checked_roads: 0, total_m: 0, checked_m: 0, stairs: 0, unchecked_short: 0,
+            places: graph.order.length, measured: 0, corrected: 0, satellite: 0 };
+  graph.edges.forEach(function (e) {
+    q.total_m = q.total_m + e.distance;
+    if (e.stairs) q.stairs = q.stairs + 1;
+    if (e.checked !== null) {
+      q.checked_roads = q.checked_roads + 1;
+      q.checked_m = q.checked_m + e.distance;
+    } else if (e.distance < SHORT_ROAD_M) {
+      q.unchecked_short = q.unchecked_short + 1;
+    }
+  });
+  graph.order.forEach(function (id) {
+    var values = sources.places[id];
+    if (values === undefined || values.survey === undefined) q.satellite = q.satellite + 1;
+    else if (values.measured === true) q.measured = q.measured + 1;
+    else q.corrected = q.corrected + 1;
+  });
+  return q;
+}
+
 // 從 ELEVATION_SOURCES（docs/elevation_sources.js）找出海拔有 survey 值的地點，回傳 { 地點 id: true }（對應 load_surveyed）
 function surveyedPlaces(sources) {
   var surveyed = Object.create(null);
@@ -680,6 +708,6 @@ if (typeof module !== "undefined") {
     suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes,
     paretoRoutes: paretoRoutes, paretoSummary: paretoSummary, escapeHtml: escapeHtml,
     isChecked: isChecked, surveyedPlaces: surveyedPlaces, routeReliability: routeReliability,
-    reliabilityLines: reliabilityLines
+    reliabilityLines: reliabilityLines, dataQuality: dataQuality
   };
 }

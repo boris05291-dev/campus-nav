@@ -205,6 +205,9 @@ def main():
             for place_id, values in old.items():
                 if "survey" in values and place_id in sources:
                     sources[place_id]["survey"] = values["survey"]
+                    # measured 是 check_survey.py 寫的「真的用儀器量到」標記，也要一起保留
+                    if values.get("measured"):
+                        sources[place_id]["measured"] = True
         saved = {
             "說明": "每個地點在三個地形資料來源查到的海拔（公尺）。由 tools/fetch_elevation.py 產生。"
                     "沒有後綴的是周圍 3×3 點（間隔 30 公尺）用 1-2-1 權重平滑後的值；_center 是只查正中間一點的值。"
