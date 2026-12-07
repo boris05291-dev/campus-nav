@@ -85,7 +85,7 @@ var MAP_DATA = {
       "y": 100,
       "lat": 22.905649,
       "lng": 120.466072,
-      "elevation": 139.3,
+      "elevation": 128.1,
       "floors": {
         "3F": ["國貿", "會計"],
         "4F": ["國企", "行銷"]
@@ -99,7 +99,7 @@ var MAP_DATA = {
       "y": 150,
       "lat": 22.903067,
       "lng": 120.466088,
-      "elevation": 147.6,
+      "elevation": 140.0,
       "floors": {
         "1F": ["圖書館"],
         "2F": ["資通", "資設"],
@@ -115,7 +115,7 @@ var MAP_DATA = {
       "y": 118,
       "lat": 22.904498,
       "lng": 120.466047,
-      "elevation": 142.2,
+      "elevation": 138.4,
       "floors": {
         "1F": ["學餐"],
         "2F": ["學餐"],
@@ -140,7 +140,7 @@ var MAP_DATA = {
       "y": 215,
       "lat": 22.90729,
       "lng": 120.467169,
-      "elevation": 102.4
+      "elevation": 101.5
     },
     {
       "id": "Nd",
@@ -404,7 +404,7 @@ var MAP_DATA = {
       "y": 354,
       "lat": 22.904204,
       "lng": 120.467788,
-      "elevation": 121.4
+      "elevation": 121.9
     },
     {
       "id": "jR6",
@@ -444,7 +444,7 @@ var MAP_DATA = {
       "y": 260,
       "lat": 22.902857,
       "lng": 120.466891,
-      "elevation": 132.2
+      "elevation": 131.0
     },
     {
       "id": "jR10",
@@ -474,7 +474,7 @@ var MAP_DATA = {
       "y": 284,
       "lat": 22.904468,
       "lng": 120.467297,
-      "elevation": 130.7
+      "elevation": 130.0
     },
     {
       "id": "jR13",
@@ -524,7 +524,7 @@ var MAP_DATA = {
       "y": 289,
       "lat": 22.904591,
       "lng": 120.46735,
-      "elevation": 130.8
+      "elevation": 130.0
     },
     {
       "id": "jR17",
@@ -574,7 +574,7 @@ var MAP_DATA = {
       "y": 308,
       "lat": 22.903322,
       "lng": 120.467318,
-      "elevation": 121.9
+      "elevation": 123.2
     },
     {
       "id": "jR22",
@@ -584,7 +584,7 @@ var MAP_DATA = {
       "y": 379,
       "lat": 22.904339,
       "lng": 120.467993,
-      "elevation": 119.9
+      "elevation": 120.6
     },
     {
       "id": "jR23",
@@ -824,7 +824,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905729,
       "lng": 120.466194,
-      "elevation": 135.0
+      "elevation": 126.7
     },
     {
       "id": "jR42",
@@ -934,7 +934,7 @@ var MAP_DATA = {
       "y": 95,
       "lat": 22.905133,
       "lng": 120.465962,
-      "elevation": 140.6
+      "elevation": 133.7
     },
     {
       "id": "jN3",
@@ -944,7 +944,7 @@ var MAP_DATA = {
       "y": 119,
       "lat": 22.904626,
       "lng": 120.466072,
-      "elevation": 139.5
+      "elevation": 137.0
     },
     {
       "id": "jN4",
@@ -954,7 +954,7 @@ var MAP_DATA = {
       "y": 115,
       "lat": 22.905765,
       "lng": 120.466201,
-      "elevation": 134.3
+      "elevation": 126.3
     },
     {
       "id": "jN5",
@@ -964,7 +964,7 @@ var MAP_DATA = {
       "y": 103,
       "lat": 22.905371,
       "lng": 120.466056,
-      "elevation": 141.1
+      "elevation": 130.9
     },
     {
       "id": "jN6",
@@ -994,7 +994,7 @@ var MAP_DATA = {
       "y": 240,
       "lat": 22.905631,
       "lng": 120.467126,
-      "elevation": 123.7
+      "elevation": 126.6
     },
     {
       "id": "jN8",
@@ -1034,7 +1034,7 @@ var MAP_DATA = {
       "y": 373,
       "lat": 22.904273,
       "lng": 120.467939,
-      "elevation": 120.4
+      "elevation": 120.9
     },
     {
       "id": "jP2",
@@ -1331,6 +1331,7 @@ var MAP_DATA = {
       "from": "jR18",
       "to": "jR17",
       "distance_m": 44,
+      "stairs": true,
       "path": [
         [699, 258],
         [697, 254],
@@ -1353,6 +1354,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jR20",
       "distance_m": 35,
+      "stairs": true,
       "path": [
         [691, 250],
         [689, 242],
@@ -1651,6 +1653,7 @@ var MAP_DATA = {
       "from": "P10",
       "to": "jP9",
       "distance_m": 15,
+      "stairs": true,
       "path": [
         [917, 222],
         [917, 240]
@@ -1790,6 +1793,7 @@ var MAP_DATA = {
       "from": "A",
       "to": "jR10",
       "distance_m": 10,
+      "stairs": true,
       "path": [
         [585, 175],
         [584, 186]
@@ -1863,6 +1867,7 @@ var MAP_DATA = {
       "from": "P5",
       "to": "jR31",
       "distance_m": 8,
+      "stairs": true,
       "path": [
         [682, 315],
         [680, 323]
@@ -2252,6 +2257,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jN13",
       "distance_m": 38,
+      "stairs": true,
       "path": [
         [691, 250],
         [687, 258],

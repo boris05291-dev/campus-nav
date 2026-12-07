@@ -30,12 +30,15 @@
     :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
     /* ===== 標題：像校門口的大路牌 ===== */
-    .masthead { max-width: 1320px; margin: 0 auto; padding: 28px 16px 18px; display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; }
+    .masthead { max-width: max(1000px, min(2200px, calc((100vh - 180px) * 1.74 + 372px))); margin: 0 auto; padding: 28px 16px 18px; display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; }
     .masthead h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 900; letter-spacing: .02em; line-height: 1.15; color: var(--sign); }
     .masthead p { margin: 0 0 .45em; color: var(--muted); }
 
     /* ===== 地圖 + 路牌面板 ===== */
-    .app { max-width: 1320px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; align-items: stretch; }
+    /* 地圖區的寬度跟著螢幕走：地圖長寬比約 1.74，高度扣掉標題和圖例後要放得下，所以最寬 = (螢幕高 − 180) × 1.74 + 面板 340 + 左右留白
+       大螢幕地圖會跟著變大，不會只擠在中間；矮的螢幕（筆電）地圖不會高到要捲動才看得完 */
+    .app { max-width: max(1000px, min(2200px, calc((100vh - 180px) * 1.74 + 372px))); margin: 0 auto; padding: 0 16px;
+           display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; align-items: stretch; }
     /* 地圖固定在畫面上（sticky）：右邊結果很長、往下捲時，還是看得到地圖上的動畫 */
     .map-box { position: sticky; top: 12px; align-self: start; background: #F4F6EF; border-radius: 14px 0 0 14px; overflow: hidden; display: flex; flex-direction: column; }
     /* 動畫說明：地圖左上角的白底方框，外框和字用演算法的顏色（app.js 的 showStatus 設定） */
@@ -132,7 +135,7 @@
     .place { cursor: pointer; }
     .place:focus { outline: none; }
     .place:focus-visible circle:last-of-type { stroke: var(--orange); stroke-width: 4; }
-    .place text { font-size: 16px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3.5px; }
+    .place text { font-weight: 500; fill: var(--ink); }   /* 字的大小由 map.js 依螢幕算好，白底是 .label-bg */
 
     /* ===== 專題介紹、原始碼 ===== */
     .about { max-width: 1320px; margin: 56px auto 0; padding: 0 16px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 40px; }
@@ -174,7 +177,7 @@
       <div class="map-box">
         <p id="map-status" aria-live="polite" hidden></p>
         <div class="map-scroll">
-          <svg id="map" viewBox="360 40 1250 750" role="img" aria-label="實踐大學高雄校區地圖"></svg>
+          <svg id="map" role="img" aria-label="實踐大學高雄校區地圖"></svg>
         </div>
         <div class="map-foot">
           <span><i class="dot" style="background:var(--blue)"></i>建築</span>
@@ -277,6 +280,7 @@
 
   <script src="map_data.js"></script>
   <script src="pathfinder.js"></script>
+  <script src="scenery.js"></script>
   <script src="map.js"></script>
   <script src="animate.js"></script>
   <script src="app.js"></script>

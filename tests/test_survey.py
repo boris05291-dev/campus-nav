@@ -145,8 +145,13 @@ class TestApply(unittest.TestCase):
         self.assertEqual(nodes["A"]["elevation"], 140.0)
         with open(sources_copy, "r", encoding="utf-8") as f:
             places = json.load(f)["places"]
+        with open(check_survey.SOURCES_PATH, "r", encoding="utf-8") as f:
+            original = json.load(f)["places"]
         self.assertEqual(places["J"]["survey"], 150.0)
-        self.assertNotIn("survey", places["K"])
+        # 沒量到的地點（J、A 以外）完全不變：本來沒有 survey 的不會多出來，實地確認過的也不會被改掉
+        for place_id in original:
+            if place_id not in ("J", "A"):
+                self.assertEqual(places[place_id], original[place_id], place_id)
 
 
 if __name__ == "__main__":

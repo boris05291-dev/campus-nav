@@ -17,7 +17,7 @@ var pair = { start: "P1", end: "gateN" };
 // 在 container 裡畫一張校園地圖，回傳 {svg, layer}；layer 放路線和動畫（在道路上面、地點下面）
 // onPick(地點 id)：點地點時要做的事，不需要就不傳
 function makeMap(container, onPick) {
-  var svg = el("svg", { viewBox: "360 40 1250 750", role: "img", "aria-label": "校園地圖" }, container);
+  var svg = el("svg", { role: "img", "aria-label": "校園地圖" }, container);   // viewBox 由 drawCampusMap 依地圖範圍設定
   var layer = drawCampusMap(svg, graph, onPick || null);
   return { svg: svg, layer: layer };
 }
