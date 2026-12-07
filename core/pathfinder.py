@@ -153,22 +153,31 @@ def bellman_ford(graph, start, end, use_slope=False, counter=None):
     distances = {start: 0}
     previous = {}
 
+    # 每條路的花費每一輪都一樣，所以開始前先算好一次存起來，迴圈裡就不用每次都呼叫 step_cost
+    # 道路是雙向的，鄰接表裡兩個方向都有，所以照鄰接表排一遍就是兩個方向都包含到
+    # 格式：每個地點一筆 (地點, [(相鄰地點, 花費), ...])，順序和鄰接表一樣，結果才會和原本完全相同
+    roads = []
+    for current in graph.adjacency:
+        roads.append((current, [(neighbor, graph.step_cost(current, neighbor, distance, use_slope))
+                                for neighbor, distance in graph.neighbors(current)]))
+
     for round_number in range(len(graph.adjacency) - 1):
         counter["visited"] = counter["visited"] + 1   # 記錄跑了幾輪
         changed = False
-        changed_places = []   # 這一輪變近的地點，畫動畫用
-        # 道路是雙向的，鄰接表裡兩個方向都有，所以照鄰接表走一遍就是兩個方向都檢查到
-        for current in graph.adjacency:
+        changed_places = []   # 這一輪變近的地點，畫動畫用（要照順序，所以用清單）
+        changed_set = set()   # 和 changed_places 內容一樣，用來快速檢查「是不是已經記過了」
+        for current, current_roads in roads:
             if current not in distances:
                 continue   # 還沒走到的地點，不能從它出發
-            for neighbor, distance in graph.neighbors(current):
-                counter["checked"] = counter["checked"] + 1
-                new_distance = distances[current] + graph.step_cost(current, neighbor, distance, use_slope)
+            counter["checked"] = counter["checked"] + len(current_roads)
+            for neighbor, cost in current_roads:
+                new_distance = distances[current] + cost
                 if neighbor not in distances or new_distance < distances[neighbor]:
                     distances[neighbor] = new_distance
                     previous[neighbor] = current
                     changed = True
-                    if neighbor not in changed_places:
+                    if neighbor not in changed_set:
+                        changed_set.add(neighbor)
                         changed_places.append(neighbor)
         # 最後一輪什麼都沒變，也要記下來：它還是把全部道路檢查了一遍
         record_step(counter, changed_places)

@@ -238,15 +238,15 @@
       </div>
       <div class="chart">
         <h3>平均每次時間</h3>
-        <div class="row"><span style="color:var(--red)">Dijkstra</span><span class="bar"><i style="--w:calc(0.098 / 0.747 * 270px);background:var(--red)"></i><em>0.098 毫秒</em></span></div>
-        <div class="row"><span style="color:var(--blue)">A*</span><span class="bar"><i style="--w:calc(0.137 / 0.747 * 270px);background:var(--blue)"></i><em>0.137 毫秒</em></span></div>
-        <div class="row"><span style="color:var(--orange)">Bellman-Ford</span><span class="bar"><i style="--w:270px;background:var(--orange)"></i><em>0.747 毫秒</em></span></div>
+        <div class="row"><span style="color:var(--red)">Dijkstra</span><span class="bar"><i style="--w:calc(0.091 / 0.543 * 270px);background:var(--red)"></i><em>0.091 毫秒</em></span></div>
+        <div class="row"><span style="color:var(--blue)">A*</span><span class="bar"><i style="--w:calc(0.196 / 0.543 * 270px);background:var(--blue)"></i><em>0.196 毫秒</em></span></div>
+        <div class="row"><span style="color:var(--orange)">Bellman-Ford</span><span class="bar"><i style="--w:270px;background:var(--orange)"></i><em>0.543 毫秒</em></span></div>
       </div>
     </div>
     <div class="takeaways">
       <div class="card"><h3>A* 做的事最少</h3><p>檢查的道路只有 Dijkstra 的六成，因為它優先往終點方向找。</p></div>
       <div class="card"><h3>但 A* 沒有比較快</h3><p>每一步都要用經緯度算直線距離（三角函數）。地圖只有 110 個點，省下的工作抵不過多算的時間。</p></div>
-      <div class="card"><h3>地圖變大才看得出差別</h3><p>規模實驗：10 萬點的方格，A* 比 Dijkstra 快約 2.7 倍；Bellman-Ford 1 萬點就要 1.4 秒。校園這麼小，用最簡單的 Dijkstra。</p></div>
+      <div class="card"><h3>地圖變大才看得出差別</h3><p>規模實驗：10 萬點的方格，A* 比 Dijkstra 快約 1.7 倍；Bellman-Ford 1 萬點就要 0.6 秒。校園這麼小，用最簡單的 Dijkstra。</p></div>
     </div>
   </section>
 
