@@ -143,11 +143,11 @@ campus-nav/
 │   ├── fetch_elevation.py 向三個地形資料來源查海拔、平滑、取中位數，寫回 map_data.json
 │   ├── benchmark.py     規模實驗：校園、10 公尺小段、方格地圖上比較三種演算法，畫 docs/images/benchmark.svg
 │   ├── check_survey.py  讀實地量測表，修正氣壓漂移、歸零，算各來源的誤差；--apply 把量測值寫回地圖
-│   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
+│   ├── make_report.py   把這份 README 和 report/ 的 .md 轉成 Word 和 PDF（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
 ├── tests/               unittest 測試（共 124 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
-├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
+├── report/              書面報告：期末報告、企劃書、程式說明、影片介紹腳本（.md 是正本，.docx、.pdf 由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
     ├── quality.html、quality.js 資料品質儀表板（確認率、海拔來源、待實測的項目）

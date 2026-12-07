@@ -1,9 +1,9 @@
 # tools/make_report.py
-# 負責：把 README.md（期末報告的正本）轉成 Word 和 PDF 書面報告，加上封面和目錄。
+# 負責：把 README.md（期末報告的正本）和 report/ 裡的企劃書、程式說明、影片介紹（.md）轉成 Word 和 PDF，加上封面和目錄。
 # 做法：先把 README 的 Markdown 轉成 HTML，再請電腦裡的 Microsoft Word 打開它、加目錄、另存成 .docx 和 .pdf。
 # 只用 Python 內建功能，但需要 Windows 和 Microsoft Word（用 PowerShell 操作 Word）。
-# 改了 README 之後執行一次：python tools/make_report.py
-# 產生的檔案：report/期末報告.docx、report/期末報告.pdf
+# 改了 README 或 report/ 的 .md 之後執行一次：python tools/make_report.py
+# 產生的檔案：report/期末報告、企劃書、程式說明、影片介紹 的 .docx 和 .pdf
 # shortcut: 只會轉 README 用到的 Markdown 語法（標題、段落、清單、表格、程式碼、引用、圖片、粗體、行內程式碼、連結），
 #           README 開始用新語法（例如刪除線、腳註）時要在 markdown_to_html 補上
 
@@ -18,8 +18,13 @@ import tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 README = os.path.join(ROOT, "README.md")
 OUT_DIR = os.path.join(ROOT, "report")
-DOCX = os.path.join(OUT_DIR, "期末報告.docx")
-PDF = os.path.join(OUT_DIR, "期末報告.pdf")
+# (Markdown 正本, 產生的檔名)；每份的開頭都和 README 一樣：# 標題 — 校名、> 大一…、> - 組員
+DOCUMENTS = [
+    (README, "期末報告"),
+    (os.path.join(OUT_DIR, "企劃書.md"), "企劃書"),
+    (os.path.join(OUT_DIR, "程式說明.md"), "程式說明"),
+    (os.path.join(OUT_DIR, "影片介紹.md"), "影片介紹"),
+]
 PAGE_WIDTH_PX = 600   # A4 扣掉左右邊界大約 15.9 公分，96 dpi 下約 600 像素，圖片縮到這個寬度
 
 STYLE = """
@@ -152,9 +157,9 @@ def markdown_to_html(text):
     return "\n".join(out)
 
 
-# 組出整份 HTML：封面（README 的標題和組員）→ 目錄的位置 → 本文（從「一、專題簡介」開始）
-def build_html():
-    with open(README, encoding="utf-8") as f:
+# 組出整份 HTML：封面（標題和組員）→ 目錄的位置 → 本文（從第一個 ## 標題開始）
+def build_html(source):
+    with open(source, encoding="utf-8") as f:
         text = f.read()
     body_start = text.index("\n## ")
     head = text[:body_start]
@@ -198,19 +203,22 @@ try {
 """
 
 
-# 產生 HTML，交給 Word 轉成 docx 和 pdf
+# 每份文件產生 HTML，交給 Word 轉成 docx 和 pdf
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        html_path = os.path.join(tmp, "report.html")
-        with open(html_path, "w", encoding="utf-8") as f:
-            f.write(build_html())
-        script = PS_WORD.replace("{html}", html_path).replace("{docx}", DOCX).replace("{pdf}", PDF)
-        # 用 -EncodedCommand 傳整段程式，中文路徑和引號都不會出錯
-        encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
-        subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", encoded], check=True)
-    print("已產生 " + DOCX)
-    print("已產生 " + PDF)
+    for source, name in DOCUMENTS:
+        docx = os.path.join(OUT_DIR, name + ".docx")
+        pdf = os.path.join(OUT_DIR, name + ".pdf")
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = os.path.join(tmp, "report.html")
+            with open(html_path, "w", encoding="utf-8") as f:
+                f.write(build_html(source))
+            script = PS_WORD.replace("{html}", html_path).replace("{docx}", docx).replace("{pdf}", pdf)
+            # 用 -EncodedCommand 傳整段程式，中文路徑和引號都不會出錯
+            encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+            subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", encoded], check=True)
+        print("已產生 " + docx)
+        print("已產生 " + pdf)
 
 
 if __name__ == "__main__":
