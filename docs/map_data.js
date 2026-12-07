@@ -1793,6 +1793,7 @@ var MAP_DATA = {
       "from": "A",
       "to": "jR10",
       "distance_m": 10,
+      "stairs": true,
       "path": [
         [585, 175],
         [584, 186]
