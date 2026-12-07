@@ -91,6 +91,16 @@ process.stdout.write(JSON.stringify(results));
 """
 
 
+# 用 Node.js 讀網頁版的道路：每條路輸出 [from, to, checked, isChecked(from, to), isChecked(to, from)]
+NODE_CHECKED_SCRIPT = """
+var fs = require("fs");
+var pf = require(process.argv[1]);
+var graph = pf.buildGraph(JSON.parse(fs.readFileSync(process.argv[2], "utf8")));
+process.stdout.write(JSON.stringify(graph.edges.map(function (e) {
+  return [e.from, e.to, e.checked, pf.isChecked(graph, e.from, e.to), pf.isChecked(graph, e.to, e.from)];
+})));
+"""
+
 # 讀 tests/bad_maps.json（和 Python 的 test_graph.py 共用），每張地圖丟給 buildGraph，
 # 印出 [正確的那張有沒有讀成功, 每張壞地圖的錯誤訊息（沒報錯就是 null）,
 #       特別 id 那張圖上任兩點 × 兩種模式 × 三種演算法的 [路線, 花費]]
@@ -158,6 +168,17 @@ class TestWebSameAsPython(unittest.TestCase):
                 self.assertIsNotNone(error, "網頁版沒有擋掉：" + name)
                 # 要是我們自己寫的中文錯誤，不是程式當掉的英文錯誤（例如 Cannot read properties of undefined）
                 self.assertRegex(error, "[一-鿿]")
+
+    # 網頁版讀到的「實地確認」日期（checked）和 isChecked，每條路都要和 Python 版一樣
+    def test_same_checked_as_python(self):
+        output = subprocess.run(
+            ["node", "-e", NODE_CHECKED_SCRIPT, os.path.abspath(PATHFINDER_JS), config.MAP_DATA_PATH],
+            capture_output=True, check=True,
+        ).stdout
+        graph = CampusGraph(config.MAP_DATA_PATH)
+        expected = [[e["from"], e["to"], e["checked"], graph.is_checked(e["from"], e["to"]),
+                     graph.is_checked(e["to"], e["from"])] for e in graph.edges]
+        self.assertEqual(json.loads(output.decode("utf-8")), expected)
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
     def test_same_results_as_python(self):

@@ -796,6 +796,76 @@
    }
   ],
   [
+   "checked 不是 YYYY-MM-DD",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000,
+      "checked": "2026/12/07"
+     }
+    ]
+   }
+  ],
+  [
+   "checked 是數字",
+   {
+    "nodes": [
+     {
+      "id": "A",
+      "name": "A 棟",
+      "type": "building",
+      "x": 0,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.4,
+      "elevation": 100
+     },
+     {
+      "id": "B",
+      "name": "B 棟",
+      "type": "building",
+      "x": 10,
+      "y": 0,
+      "lat": 22.9,
+      "lng": 120.41,
+      "elevation": 101
+     }
+    ],
+    "edges": [
+     {
+      "from": "A",
+      "to": "B",
+      "distance_m": 1000,
+      "checked": 20261207
+     }
+    ]
+   }
+  ],
+  [
    "nodes 裡有 null",
    {
     "nodes": [

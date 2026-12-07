@@ -116,10 +116,15 @@ function buildGraph(data) {
     if (e.stairs !== undefined && typeof e.stairs !== "boolean") {
       throw new Error("道路的 stairs 要寫 true 或 false：" + a + " - " + b);
     }
+    // checked 是實地確認的日期，要寫成 "YYYY-MM-DD"（和 Python 版一樣；null 和沒寫一樣當作沒確認）
+    var checked = e.checked === undefined ? null : e.checked;
+    if (checked !== null && !(typeof checked === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(checked))) {
+      throw new Error("道路的 checked 要寫成 \"YYYY-MM-DD\" 格式的日期：" + a + " - " + b + "：" + JSON.stringify(checked));
+    }
     var path = e.path || [[graph.places[a].x, graph.places[a].y], [graph.places[b].x, graph.places[b].y]];
     graph.adjacency[a].push([b, d]);
     graph.adjacency[b].push([a, d]);
-    var edge = { from: a, to: b, distance: d, path: path, stairs: e.stairs || false };
+    var edge = { from: a, to: b, distance: d, path: path, stairs: e.stairs || false, checked: checked };
     graph.edges.push(edge);
     // 兩個方向都記，查的時候不用管方向（上面已經擋掉同兩點有兩條路的情況）
     graph.edgeLookup[a][b] = edge;
@@ -181,6 +186,12 @@ function climb(graph, a, b) {
 function isStairs(graph, a, b) {
   var edge = graph.edgeLookup[a][b];
   return edge ? edge.stairs : false;
+}
+
+// a、b 之間的道路有沒有實地確認過；沒有直接相連的道路就回傳 false（對應 is_checked）
+function isChecked(graph, a, b) {
+  var edge = graph.edgeLookup[a][b];
+  return edge ? edge.checked !== null : false;
 }
 
 // 走一段路（從 a 到 b，長度 distance）的「花費」，等於平地走幾公尺（對應 step_cost，規則說明見 core/graph.py）
@@ -630,6 +641,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     buildGraph: buildGraph, dijkstra: dijkstra, aStar: aStar, bellmanFord: bellmanFord,
     suggest: suggest, findPlace: findPlace, buildStops: buildStops, routeSummary: routeSummary, walkMinutes: walkMinutes,
-    paretoRoutes: paretoRoutes, paretoSummary: paretoSummary, escapeHtml: escapeHtml
+    paretoRoutes: paretoRoutes, paretoSummary: paretoSummary, escapeHtml: escapeHtml,
+    isChecked: isChecked
   };
 }

@@ -122,7 +122,7 @@ campus-nav/
 │   ├── make_report.py   把這份 README 轉成 Word 和 PDF 書面報告（要有 Microsoft Word）
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
-├── tests/               unittest 測試（共 113 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
+├── tests/               unittest 測試（共 115 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
 ├── report/              書面報告（期末報告.docx、.pdf，由 tools/make_report.py 產生）
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
@@ -174,7 +174,10 @@ main.py 讀 map_data.json → CampusGraph 建好鄰接表 → 開視窗
 | `lat`、`lng` | 經緯度，A\* 用來估計「離終點的直線距離」，測試也用它檢查距離有沒有打錯 |
 | `elevation` | 海拔（公尺），用來算坡度 |
 | `stairs` | 道路是不是樓梯（可不填，不填就不是）。寫 `true` 的路會畫成灰色虛線，最省力路線用樓梯的規則算花費 |
+| `checked` | 這條路哪一天實地確認過（可不填，不填就是還沒確認），寫成 `"2026-12-07"` 這種 YYYY-MM-DD 格式的文字。確認坡度、確認是樓梯、確認地圖數字本來就對，都算確認過 |
 | `floors` | 各樓層的單位（可不填），例如 `"2F": ["出納", "註冊"]`。打單位名稱就能搜尋到建築，路線結果最後會列出終點的各樓層 |
+
+**哪些路實地確認過**：130 條路裡有 **34 條**標了 `checked`，長度 1,159 公尺，佔全部 5,542 公尺的 21%。2026-11-24 確認了 7 段樓梯；2026-12-07 實地走了 27 條（J 圖書館到馬路、I 教學大樓和 K 學生餐廳一帶、量測檢查清單上的陡坡和樓梯、地圖數字本來就對的路，見「九、依老師建議的改善」）。其他 96 條路的坡度只來自衛星資料。程式用 `CampusGraph.is_checked(a, b)`（網頁版 `isChecked`）查一條路有沒有確認過。
 
 **地點資料只放一個地方**：建築名稱、代號、樓層單位、道路都只寫在 `data/map_data.json`，Python 版、網頁版、簡報都從它讀，程式裡沒有另外寫死地點名稱。建築改名或單位搬家時，只要改這個檔案，再執行 `python tools/copy_map_data.py` 產生網頁版用的 `docs/map_data.js`。忘記執行也沒關係：`test_data.py` 會檢查改完的資料（距離、走不走得到、樓層格式），`test_web_pathfinder.py` 會發現兩份資料不一樣；而且每次 push 到 GitHub 都會自動跑這些測試（`.github/workflows/test.yml`），忘了同步就會看到測試失敗。
 
@@ -182,10 +185,10 @@ main.py 讀 map_data.json → CampusGraph 建好鄰接表 → 開視窗
 
 - `nodes`、`edges` 裡每一筆都要是 `{ }`（寫成 `null` 會告訴你是第幾筆錯了）；地點 id 不能重複，但 `__proto__`、`constructor`、含 `|` 這些特別的名字也可以用（網頁版用沒有原型的物件 `Object.create(null)` 存地點、用兩層的 `edgeLookup[a][b]` 存道路，不會和 JavaScript 內建的名稱或分隔符號撞在一起）；`name` 要是文字；`type` 只能是上表的四種；`floors` 要是 `{"1F": ["單位", ...]}` 的格式（寫成 `null` 會讓搜尋時才當掉，所以讀檔就擋）；`x`、`y` 要是數字；海拔、經緯度可以不填，有填就要是合理範圍的數字（緯度 −90～90、經度 −180～180）
 - 道路距離要是**大於 0** 的一般數字，NaN、無限大、字串都不行（Python 讀 JSON 時會把 `NaN` 讀成數字，跟誰比大小都是「否」，Dijkstra 就可能找錯路）。0 公尺也不行：兩個經緯度不同的地點之間如果有 0 公尺的路，A\* 估計的直線距離就比真正的花費大，A\* 會找錯路（例如 Dijkstra 找到花費 0 的路，A\* 卻回傳花費 10 的路）；真的在同一個位置，就合併成一個地點
-- `path` 至少要有兩個 `[x, y]` 點；`stairs` 只能寫 `true` 或 `false`
+- `path` 至少要有兩個 `[x, y]` 點；`stairs` 只能寫 `true` 或 `false`；`checked` 要是 `"YYYY-MM-DD"` 格式的文字（`"2026/12/07"`、數字 `20261207` 都不行）
 - **同兩個地點之間只能有一條路**：程式用「兩個地點」查道路的長度、折線、是不是樓梯，如果有兩條，演算法走的那條和查到的那條可能不一樣（例如一條是樓梯、一條是坡道）。真的有兩條路時，在其中一條的中間加一個路口就可以
 - A\* 算直線距離時，兩個地點的緯度、經度四個數字都要有，少一個就當作不知道（估計值用 0，答案還是對的）
-- 兩邊的規則一樣：`tests/bad_maps.json` 放了 26 張各有一個錯誤的小地圖，和一張 id 很特別的正確地圖（兩版找到的路線要一樣），`test_graph.py` 讓 Python 版讀、`test_web_pathfinder.py` 讓網頁版讀，每一張兩邊都要報出中文錯誤
+- 兩邊的規則一樣：`tests/bad_maps.json` 放了 28 張各有一個錯誤的小地圖，和一張 id 很特別的正確地圖（兩版找到的路線要一樣），`test_graph.py` 讓 Python 版讀、`test_web_pathfinder.py` 讓網頁版讀，每一張兩邊都要報出中文錯誤
 
 **樓層資料的來源**：C、D、F、I、J、K 棟和 6 體育館的樓層單位，是照「實踐大學高雄校區 行政地圖」抄的，名稱保留地圖上的簡稱（例如「生輔」、「教發」）。D 棟的樓層和 C 棟差一層（D 棟 2F 等於 C 棟 3F），所以寫成「2F（同 C 棟 3F）」。
 
@@ -603,7 +606,7 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 
 ## 八、測試
 
-用 Python 內建的 `unittest`，共 **113 個測試**，全部通過：
+用 Python 內建的 `unittest`，共 **115 個測試**，全部通過：
 
 | 測試檔 | 測什麼 |
 |--------|--------|
@@ -615,8 +618,8 @@ c(d, s) ≥ d · e^(−0.175) ≈ 0.839 d > 0    （d > 0 時）
 | `test_survey.py` | 實地量測表的欄位、BOM、要量的點都在、回到起點；氣壓漂移修正和歸零（用知道答案的假資料）；`--apply` 只換量到的地點的海拔（在暫存的複本上測）；打錯的時間（09:99）、`nan`／`inf` 的海拔要報錯；海拔 API 回傳的筆數不對或有 NaN 要報錯 |
 | `test_route.py` | 輸入檢查、途經點、導航步驟（跳過路口、沿著彎路判斷轉彎） |
 | `test_direction.py` | 八個方向（↑↗→…）與轉彎判斷（直走／左轉／右轉／迴轉） |
-| `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺 |
-| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣 |
+| `test_data.py` | 檢查地圖資料本身有沒有打錯：距離和畫的線合不合、每個地點都走得到、海拔和坡度在合理範圍、海拔等於三個來源的中位數（有實地量測的地點等於量測值）、三個來源差距不超過 35 公尺、實地確認過（`checked`）的道路和日期跟記錄一樣、樓梯都標了 `checked` |
+| `test_web_pathfinder.py` | 網頁版（JavaScript）和 Python 版的三種演算法，在 1056 組起終點、最短和最省力兩種模式下，路線、花費、搜尋過程、導航步驟、上下坡、步行時間和搜尋地點的結果都一模一樣，1056 組的 Pareto 路線也一樣（要有 Node.js，沒有就跳過）；網頁版的地圖資料 `docs/map_data.js` 和 `data/` 的一樣；網頁版手抄的走路速度、演算法顏色、Pareto 合併單位和 `config.py` 一樣；`bad_maps.json` 的壞資料網頁版也都要擋下來；網頁版的底圖 `docs/scenery.js` 和 Python 版的 `ui/scenery.py` 一樣；每條路的 `checked` 日期和 `isChecked` 兩版一樣 |
 
 其中 `test_map.json` 是 4 個點的小地圖、`pareto_map.json` 是 8 個點的小地圖，可以用手算出正確答案來對照；`test_data.py` 則檢查真正的校園資料，以後改了 JSON，跑一次測試就知道有沒有改壞。
 

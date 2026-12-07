@@ -1,6 +1,6 @@
 // 由 tools/copy_map_data.py 從 data/map_data.json 產生，不要直接改這個檔案
 var MAP_DATA = {
-  "說明": "x、y 和 path 都是像素座標（地點當初對照 1560x839 的校園地圖描出來），程式用它們畫道路和判斷方向。path 是沿著道路的折線。2026-11-23 道路依照 OpenStreetMap 重建：每個地點接到最近的真實道路，OpenStreetMap 沒畫的校內步道保留原本的；distance_m 用經緯度沿著折線計算。elevation 是海拔（公尺），2026-11-30 改成三個地形資料來源交叉比對：Copernicus 90 公尺、SRTM 30 公尺、ASTER 30 公尺，每個來源都在地點周圍 3×3 點（間隔 30 公尺）用 1-2-1 權重平滑，再取三個來源的中位數（由 tools/fetch_elevation.py 產生，各來源的值在 data/elevation_sources.json）。三個來源平均相差約 9 公尺，都只是估計值，實際走一遍覺得不對可以直接改。type=junction 是路口，下拉選單可以不顯示。floors 是各樓層的單位（照行政地圖抄的，可不填）。道路可以加 \"stairs\": true 表示這段是樓梯（2026-11-24 依實地確認標記），找最省力路線和算步行時間會用樓梯的規則，地圖上畫成虛線。",
+  "說明": "x、y 和 path 都是像素座標（地點當初對照 1560x839 的校園地圖描出來），程式用它們畫道路和判斷方向。path 是沿著道路的折線。2026-11-23 道路依照 OpenStreetMap 重建：每個地點接到最近的真實道路，OpenStreetMap 沒畫的校內步道保留原本的；distance_m 用經緯度沿著折線計算。elevation 是海拔（公尺），2026-11-30 改成三個地形資料來源交叉比對：Copernicus 90 公尺、SRTM 30 公尺、ASTER 30 公尺，每個來源都在地點周圍 3×3 點（間隔 30 公尺）用 1-2-1 權重平滑，再取三個來源的中位數（由 tools/fetch_elevation.py 產生，各來源的值在 data/elevation_sources.json）。三個來源平均相差約 9 公尺，都只是估計值，實際走一遍覺得不對可以直接改。type=junction 是路口，下拉選單可以不顯示。floors 是各樓層的單位（照行政地圖抄的，可不填）。道路可以加 \"stairs\": true 表示這段是樓梯（2026-11-24 依實地確認標記），找最省力路線和算步行時間會用樓梯的規則，地圖上畫成虛線。 道路可以加 \"checked\": \"YYYY-MM-DD\"，表示這段路在那一天實地走過、確認過坡度或樓梯（包括確認地圖數字本來就對的路）；沒有這個欄位就是還沒實地確認，坡度只來自衛星資料。",
   "nodes": [
     {
       "id": "A",
@@ -1163,6 +1163,7 @@ var MAP_DATA = {
       "from": "jR5",
       "to": "jR12",
       "distance_m": 62,
+      "checked": "2026-12-07",
       "path": [
         [767, 354],
         [766, 290],
@@ -1296,6 +1297,7 @@ var MAP_DATA = {
       "from": "jR2",
       "to": "jR9",
       "distance_m": 58,
+      "checked": "2026-12-07",
       "path": [
         [547, 192],
         [542, 202],
@@ -1322,6 +1324,7 @@ var MAP_DATA = {
       "from": "jR22",
       "to": "jR16",
       "distance_m": 72,
+      "checked": "2026-12-07",
       "path": [
         [795, 379],
         [794, 289]
@@ -1331,6 +1334,7 @@ var MAP_DATA = {
       "from": "jR18",
       "to": "jR17",
       "distance_m": 44,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [699, 258],
@@ -1344,6 +1348,7 @@ var MAP_DATA = {
       "from": "jR18",
       "to": "jR19",
       "distance_m": 8,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [699, 258],
@@ -1354,6 +1359,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jR20",
       "distance_m": 35,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [691, 250],
@@ -1385,6 +1391,7 @@ var MAP_DATA = {
       "from": "j13",
       "to": "jR48",
       "distance_m": 14,
+      "checked": "2026-12-07",
       "path": [
         [1036, 167],
         [1018, 164]
@@ -1445,6 +1452,7 @@ var MAP_DATA = {
       "from": "jR47",
       "to": "jR36",
       "distance_m": 47,
+      "checked": "2026-12-07",
       "path": [
         [1068, 257],
         [1060, 239],
@@ -1511,6 +1519,7 @@ var MAP_DATA = {
       "from": "jR32",
       "to": "jR9",
       "distance_m": 10,
+      "checked": "2026-12-07",
       "path": [
         [554, 269],
         [544, 260]
@@ -1632,6 +1641,7 @@ var MAP_DATA = {
       "from": "P12",
       "to": "P11",
       "distance_m": 25,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [920, 158],
@@ -1643,6 +1653,7 @@ var MAP_DATA = {
       "from": "P11",
       "to": "P10",
       "distance_m": 28,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [918, 188],
@@ -1653,6 +1664,7 @@ var MAP_DATA = {
       "from": "P10",
       "to": "jP9",
       "distance_m": 15,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [917, 222],
@@ -1681,6 +1693,7 @@ var MAP_DATA = {
       "from": "jR49",
       "to": "M",
       "distance_m": 34,
+      "checked": "2026-12-07",
       "path": [
         [1136, 257],
         [1135, 215]
@@ -1712,6 +1725,7 @@ var MAP_DATA = {
       "from": "jR7",
       "to": "jR35",
       "distance_m": 57,
+      "checked": "2026-12-07",
       "path": [
         [930, 129],
         [948, 139],
@@ -1793,6 +1807,7 @@ var MAP_DATA = {
       "from": "A",
       "to": "jR10",
       "distance_m": 10,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [585, 175],
@@ -1812,6 +1827,7 @@ var MAP_DATA = {
       "from": "F",
       "to": "jF",
       "distance_m": 19,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [617, 335],
@@ -1822,6 +1838,7 @@ var MAP_DATA = {
       "from": "J",
       "to": "jR42",
       "distance_m": 34,
+      "checked": "2026-12-07",
       "path": [
         [528, 150],
         [532, 193]
@@ -1867,6 +1884,7 @@ var MAP_DATA = {
       "from": "P5",
       "to": "jR31",
       "distance_m": 8,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [682, 315],
@@ -1886,6 +1904,7 @@ var MAP_DATA = {
       "from": "jP9",
       "to": "jR11",
       "distance_m": 35,
+      "checked": "2026-12-07",
       "path": [
         [917, 240],
         [878, 249]
@@ -1905,6 +1924,7 @@ var MAP_DATA = {
       "from": "P13",
       "to": "jR48",
       "distance_m": 36,
+      "checked": "2026-12-07",
       "path": [
         [1030, 200],
         [1022, 199],
@@ -1970,6 +1990,7 @@ var MAP_DATA = {
       "from": "jK",
       "to": "jN3",
       "distance_m": 67,
+      "checked": "2026-12-07",
       "path": [
         [790, 95],
         [784, 94],
@@ -1985,6 +2006,7 @@ var MAP_DATA = {
       "from": "jN3",
       "to": "jN2",
       "distance_m": 34,
+      "checked": "2026-12-07",
       "path": [
         [730, 119],
         [729, 138],
@@ -1995,6 +2017,7 @@ var MAP_DATA = {
       "from": "K",
       "to": "jN3",
       "distance_m": 14,
+      "checked": "2026-12-07",
       "path": [
         [712, 118],
         [730, 119]
@@ -2004,6 +2027,7 @@ var MAP_DATA = {
       "from": "jR7",
       "to": "jN4",
       "distance_m": 35,
+      "checked": "2026-12-07",
       "path": [
         [930, 129],
         [902, 119],
@@ -2014,6 +2038,7 @@ var MAP_DATA = {
       "from": "jN4",
       "to": "jR41",
       "distance_m": 4,
+      "checked": "2026-12-07",
       "path": [
         [885, 115],
         [883, 115],
@@ -2024,6 +2049,7 @@ var MAP_DATA = {
       "from": "I",
       "to": "jN4",
       "distance_m": 18,
+      "checked": "2026-12-07",
       "path": [
         [863, 100],
         [885, 115]
@@ -2033,6 +2059,7 @@ var MAP_DATA = {
       "from": "jR41",
       "to": "jN5",
       "distance_m": 42,
+      "checked": "2026-12-07",
       "path": [
         [880, 115],
         [826, 103]
@@ -2042,6 +2069,7 @@ var MAP_DATA = {
       "from": "jN5",
       "to": "jK",
       "distance_m": 28,
+      "checked": "2026-12-07",
       "path": [
         [826, 103],
         [790, 95]
@@ -2257,6 +2285,7 @@ var MAP_DATA = {
       "from": "jR19",
       "to": "jN13",
       "distance_m": 38,
+      "checked": "2026-12-07",
       "stairs": true,
       "path": [
         [691, 250],
@@ -2287,6 +2316,7 @@ var MAP_DATA = {
       "from": "P5",
       "to": "jN13",
       "distance_m": 33,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [682, 315],
@@ -2318,6 +2348,7 @@ var MAP_DATA = {
       "from": "P5",
       "to": "jN14",
       "distance_m": 66,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [682, 315],
@@ -2339,6 +2370,7 @@ var MAP_DATA = {
       "from": "jR39",
       "to": "P6",
       "distance_m": 53,
+      "checked": "2026-11-24",
       "stairs": true,
       "path": [
         [500, 349],
@@ -2428,6 +2460,7 @@ var MAP_DATA = {
       "from": "jR21",
       "to": "jN17",
       "distance_m": 9,
+      "checked": "2026-12-07",
       "path": [
         [627, 308],
         [616, 303]
@@ -2460,6 +2493,7 @@ var MAP_DATA = {
       "from": "jN3",
       "to": "H",
       "distance_m": 67,
+      "checked": "2026-12-07",
       "path": [
         [730, 119],
         [744, 123],

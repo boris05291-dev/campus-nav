@@ -10,6 +10,7 @@
 #   "edges": [ {"from": "A", "to": "J", "distance_m": 45, "path": [[x, y], [x, y], ...]}, ... ]
 # }
 # 道路可以加 "stairs": true，表示這段是樓梯（沒填就是一般道路）
+# 道路可以加 "checked": "2026-12-07"，表示這段路哪一天實地確認過（沒填就是還沒確認）
 # 程式裡一律用 id 代表地點，name 只拿來顯示。
 # x、y 和 path 都是地圖上的像素座標；path 是沿著道路畫的折線（從 from 畫到 to）。
 # 地點還可以有這些欄位（可以不填）：
@@ -18,6 +19,7 @@
 
 import json
 import math
+import re
 
 import config
 
@@ -46,6 +48,10 @@ def load_error_reason(error):
 # 這些混進距離或海拔，比大小會出怪結果（NaN 跟誰比都是 False），Dijkstra 就可能找錯路
 def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+# checked 的日期格式：YYYY-MM-DD，例如 2026-12-07（用 [0-9] 而不是 \d，\d 連全形數字都算）
+CHECKED_FORMAT = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 # 地點的種類只能是這四種（見 README「五、地圖資料」）
@@ -83,7 +89,7 @@ class CampusGraph:
         self.places = {}
         # 鄰接表：地點 id -> [(相鄰地點 id, 距離), (相鄰地點 id, 距離), ...]
         self.adjacency = {}
-        # 所有道路，每條只記一次：[{"from": a, "to": b, "distance": 距離, "path": 折線, "stairs": 是不是樓梯}, ...]
+        # 所有道路，每條只記一次：[{"from": a, "to": b, "distance": 距離, "path": 折線, "stairs": 是不是樓梯, "checked": 確認日期或 None}, ...]
         self.edges = []
         # 用 (a, b) 直接查道路：(地點 id, 地點 id) -> 道路，兩個方向都會記
         self.edge_lookup = {}
@@ -129,12 +135,13 @@ class CampusGraph:
         for number, edge in enumerate(data["edges"], start=1):
             if not isinstance(edge, dict):
                 raise ValueError("edges 的第 " + str(number) + " 筆要是 { } 包起來的道路資料：" + repr(edge))
-            self.add_road(edge["from"], edge["to"], edge["distance_m"], edge.get("path"), edge.get("stairs", False))
+            self.add_road(edge["from"], edge["to"], edge["distance_m"], edge.get("path"), edge.get("stairs", False),
+                          edge.get("checked"))
 
     # 加入一條雙向道路：a 可以走到 b，b 也可以走到 a
     # path 是沿著道路的折線；沒有給的話，就用兩個地點連成的直線
-    # stairs 是 True 代表這段是樓梯
-    def add_road(self, a, b, distance, path=None, stairs=False):
+    # stairs 是 True 代表這段是樓梯；checked 是實地確認的日期（"YYYY-MM-DD"），None 代表還沒確認
+    def add_road(self, a, b, distance, path=None, stairs=False, checked=None):
         # 檢查道路兩端的地點都存在，避免 JSON 打錯字卻沒發現
         if a not in self.adjacency:
             raise ValueError("道路連到不存在的地點：" + a)
@@ -160,6 +167,9 @@ class CampusGraph:
             raise ValueError("道路的 path 要是至少兩個 [x, y] 點的陣列：" + a + " - " + b)
         if not isinstance(stairs, bool):
             raise ValueError("道路的 stairs 要寫 true 或 false：" + a + " - " + b)
+        # checked 寫成數字或「2026/12/07」，之後算確認率、顯示日期時會出錯，所以讀檔時就擋掉
+        if checked is not None and not (isinstance(checked, str) and CHECKED_FORMAT.fullmatch(checked)):
+            raise ValueError("道路的 checked 要寫成 \"YYYY-MM-DD\" 格式的日期：" + a + " - " + b + "：" + repr(checked))
 
         if path is None:
             path = [
@@ -169,7 +179,7 @@ class CampusGraph:
 
         self.adjacency[a].append((b, distance))
         self.adjacency[b].append((a, distance))
-        edge = {"from": a, "to": b, "distance": distance, "path": path, "stairs": stairs}
+        edge = {"from": a, "to": b, "distance": distance, "path": path, "stairs": stairs, "checked": checked}
         self.edges.append(edge)
         # 兩個方向都記進字典，查的時候不用管方向（上面已經擋掉同兩點有兩條路的情況）
         self.edge_lookup[(a, b)] = edge
@@ -198,6 +208,12 @@ class CampusGraph:
         if (a, b) not in self.edge_lookup:
             return False
         return self.edge_lookup[(a, b)]["stairs"]
+
+    # a、b 之間的道路有沒有實地確認過（兩個方向都一樣）；沒有直接相連的道路就回傳 False
+    def is_checked(self, a, b):
+        if (a, b) not in self.edge_lookup:
+            return False
+        return self.edge_lookup[(a, b)]["checked"] is not None
 
     # 從 a 走到 b 要爬升幾公尺：往上是正的、往下是負的
     # 只要有一邊沒填高度，就不知道坡度，當作平路（0）
