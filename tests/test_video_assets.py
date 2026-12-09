@@ -3,12 +3,14 @@
 # - 讀真正的影片腳本：8 段、時間接在一起、每段都有旁白
 # - 字幕檔的時間照順序、不超出每段的時間
 # - 數字換國字、配音稿裡不能再有阿拉伯數字
-# 不測圖片（要開 Edge，太慢；產生時有檢查檔案存在）
+# - 片頭和封面用的是程式真的截圖，截圖檔要存在
+# 不拍圖片（要開 Edge，太慢；產生時有檢查檔案存在）
 
+import os
 import re
 import unittest
 
-from tools.make_video_assets import chinese_integer, make_srt, make_tts, read_segments, subtitle_lines, tts_text
+from tools.make_video_assets import SCREENSHOT, chinese_integer, make_cards, make_srt, make_tts, read_segments, subtitle_lines, tts_text
 
 
 class TestVideoAssets(unittest.TestCase):
@@ -57,6 +59,15 @@ class TestVideoAssets(unittest.TestCase):
         self.assertEqual(tts_text("差了 57 公尺，少爬 4.7 公尺，A* 比較快"), "差了五十七公尺，少爬四點七公尺，A star 比較快")
         # 整份配音稿（去掉「【第 N 段」的標題）不能再有阿拉伯數字
         self.assertIsNone(re.search(r"\d", re.sub(r"【第 \d 段", "", make_tts(read_segments()))))
+
+    # 片頭、封面放真的截圖（不是畫出來的示意路線），段落卡和結尾都要有
+    def test_cards(self):
+        cards = make_cards(read_segments(), ["甲", "乙"])
+        self.assertTrue(os.path.exists(SCREENSHOT))
+        for name in ["片頭.png", "封面.png"]:
+            self.assertIn(SCREENSHOT.replace("\\", "/"), cards[name])
+            self.assertNotIn("<polyline", cards[name])
+        self.assertEqual(len(cards), 11)   # 片頭、封面、8 段、結尾
 
 
 if __name__ == "__main__":

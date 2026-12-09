@@ -2,7 +2,8 @@
 # 負責：從影片腳本 report/影片介紹.md 產生拍片用的素材，放在 report/影片素材/：
 # - 字幕.srt：每段旁白切成短句，依字數平均分配到那一段的時間（Clipchamp、CapCut 都能匯入）
 # - 旁白_配音用.txt：每段旁白一段，數字改成國字、A* 改成 A star，直接貼進文字轉語音不會唸錯
-# - 片頭.png（也可以當封面）、第1段.png～第8段.png（段落標題卡）、結尾.png（網址和 QR code）：1920×1080
+# - 片頭.png、封面.png（YouTube 縮圖）：用程式真的找路截圖當主視覺；第1段.png～第8段.png（段落標題卡）、
+#   結尾.png（網址和 QR code）：都是 1920×1080
 # 腳本改了之後執行一次：python tools/make_video_assets.py
 # 圖片用 Microsoft Edge 的無頭模式把 HTML 拍成 PNG（Windows 內建 Edge）；只要字幕和配音稿可以加 --text-only
 # shortcut: 字幕時間是依字數平均分的，不是照真正錄好的旁白；錄完配音後要在剪輯軟體裡微調
@@ -18,6 +19,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(ROOT, "report", "影片介紹.md")
 OUT_DIR = os.path.join(ROOT, "report", "影片素材")
 QR = os.path.join(ROOT, "docs", "slides", "qr.svg")
+SCREENSHOT = os.path.join(ROOT, "docs", "images", "route.png")   # 程式真的找路畫面（F → L）
 SITE = "boris05291-dev.github.io/campus-nav"
 EDGE_PATHS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
               r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
@@ -159,6 +161,16 @@ h2 { margin: 24px 0 0; font-size: 110px; font-weight: 900; line-height: 1.2; }
 .line { margin-top: 48px; font-size: 54px; color: #E8EDDF; line-height: 1.5; }
 .qr { position: absolute; right: 140px; top: 220px; width: 420px; height: 420px; background: #fff; padding: 24px; border-radius: 24px; }
 .qr img { width: 100%; height: 100%; }
+.shot { position: absolute; left: 0; bottom: 0; width: 1920px; }
+.top { position: absolute; left: 100px; top: 24px; right: 100px; }
+.top h1 { margin: 4px 0; font-size: 100px; line-height: 1.1; }
+.top .small { font-size: 36px; }
+.cover .shot { width: 2560px; left: -80px; top: -20px; bottom: auto; }
+.cover .band { position: absolute; left: 0; bottom: 0; right: 0; padding: 36px 80px 44px; background: #1E4634; }
+.cover h1 { margin: 0; font-size: 170px; line-height: 1.1; }
+.cover .sub { margin-top: 16px; font-size: 76px; font-weight: 900; color: #FFD54F; }
+.cover .tag { position: absolute; right: 50px; top: 40px; padding: 14px 32px; background: #fff; color: #1E4634;
+              font-size: 56px; font-weight: 900; border: 6px solid #1E4634; }
 """
 
 # 右下角一條紅色路線連起幾個白點，代表「找路線」；每張卡都有，看起來是同一套
@@ -172,18 +184,28 @@ ROUTE_SVG = """<svg class="route" width="1920" height="1080" viewBox="0 0 1920 1
 </svg>"""
 
 
-# 組一張卡的 HTML；body 是卡片內容（已經跳脫過的 HTML）
-def card_html(body):
-    return ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + CARD_STYLE + "</style></head><body>" +
-            ROUTE_SVG + body + "</body></html>")
+# 組一張卡的 HTML；body 是卡片內容（已經跳脫過的 HTML）；route=False 時不畫右下角的示意路線
+def card_html(body, route=True, body_class=""):
+    return ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + CARD_STYLE + '</style></head><body class="' +
+            body_class + '">' + (ROUTE_SVG if route else "") + body + "</body></html>")
+
+
+# 截圖的 <img>（Edge 用 file:/// 讀本機檔案）
+def screenshot_img():
+    return '<img class="shot" src="file:///' + html.escape(SCREENSHOT.replace("\\", "/")) + '">'
 
 
 # 回傳 {檔名: HTML}：片頭、每段的標題卡、結尾
 def make_cards(segments, members):
     e = html.escape
+    # 片頭：上面標題，下面整張真的程式截圖（不裁切），讓觀眾一開始就看到做出來的東西
     cards = {"片頭.png": card_html(
-        '<div class="box"><div class="small">大一程式設計期末專題</div><h1>校園最短<br>路徑導航</h1>'
-        '<div class="line">實踐大學高雄校區<br>' + e("　".join(members)) + "</div></div>")}
+        '<div class="top"><div class="small">大一程式設計期末專題　實踐大學高雄校區</div><h1>校園最短路徑導航</h1>'
+        '<div class="small">' + e("　".join(members)) + "</div></div>" + screenshot_img(), route=False),
+        # 封面（YouTube 縮圖）：截圖放大只留地圖和路線，標題字放大，縮成小圖也看得清楚
+        "封面.png": card_html(
+        screenshot_img() + '<div class="band"><h1>校園最短路徑導航</h1><div class="sub">最短？最省力？讓程式幫你找路</div>'
+        '</div><div class="tag">實踐大學高雄校區</div>', route=False, body_class="cover")}
     for s in segments:
         time = "%d:%02d～%d:%02d" % (s["start"] // 60, s["start"] % 60, s["end"] // 60, s["end"] % 60)
         cards["第" + str(s["number"]) + "段.png"] = card_html(
