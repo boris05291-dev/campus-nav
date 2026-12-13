@@ -176,6 +176,15 @@ class TestMapData(unittest.TestCase):
                      ("P13", "jR48"), ("jR47", "jR36"), ("j13", "jR48"), ("jN3", "jN2"), ("jN3", "H"),
                      ("A", "jR10"), ("jR49", "M")]:
             expected[frozenset((a, b))] = "2026-12-07"
+        # 2026-12-12：實地走過其他路，只剩下面 12 條還沒確認（使用者依 data/道路確認表.csv 回報）
+        unchecked = {frozenset(pair) for pair in [
+            ("jD", "jR15"), ("jSE", "jR37"), ("jR25", "gateN"), ("jR11", "jC"), ("jR40", "jLoopE"),
+            ("jS1", "j14"), ("jR28", "jR24"), ("jR15", "jR13"), ("jR39", "jR1"), ("jN12", "jR25"),
+            ("jSE", "jN15"), ("P1", "jN15")]}
+        for edge in self.graph.edges:
+            key = frozenset((edge["from"], edge["to"]))
+            if key not in expected and key not in unchecked:
+                expected[key] = "2026-12-12"
         found = {}
         for edge in self.graph.edges:
             a, b = edge["from"], edge["to"]

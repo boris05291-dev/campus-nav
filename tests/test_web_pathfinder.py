@@ -259,8 +259,8 @@ class TestWebSameAsPython(unittest.TestCase):
             "satellite": len(graph.places) - len(surveyed),
         }
         self.assertEqual(json.loads(output.decode("utf-8")), expected)
-        # README「五、地圖資料」寫的數字：130 條裡 34 條確認過；17 個地點依實地坡度修正，還沒有實際量測
-        self.assertEqual((expected["roads"], expected["checked_roads"]), (130, 34))
+        # README「五、地圖資料」寫的數字：130 條裡 118 條確認過；17 個地點依實地坡度修正，還沒有實際量測
+        self.assertEqual((expected["roads"], expected["checked_roads"]), (130, 118))
         self.assertEqual((expected["measured"], expected["corrected"]), (0, 17))
 
     # 網頁版和 Python 版跑同樣的 1056 組 × 2 種模式 × 3 種演算法，每一筆結果都要完全相同
