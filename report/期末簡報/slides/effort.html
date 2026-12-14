@@ -1,0 +1,20 @@
+<section id="effort" class="page" data-transition="fade" style="display:flex;flex-direction:column;gap:64px">
+<div class="head">
+<p class="eyebrow">04　最省力路線</p>
+<h2 class="title">多走 19 公尺，少爬 12.8 公尺</h2>
+</div>
+<div class="split">
+<div class="rail in" style="gap:8px">
+<p class="small">同樣從 F 到 L，勾選「最省力」</p>
+<p class="lead num accent" style="margin-top:8px">682 公尺</p>
+<p class="body num">上坡只剩 6.1 公尺</p>
+<div class="ruled" style="margin-top:32px;display:flex;flex-direction:column">
+<p class="body">改走南邊，繞過上坡</p>
+<p class="small" style="margin-top:16px">每段路依坡度換算成「等於在平地走幾公尺」（Tobler 健行函數），再交給同一個 Dijkstra。</p>
+</div>
+</div>
+<img class="in d1" src="/_blob/8700fee6e962845dc610413b8d9a65d8" alt="程式畫面：同樣從 F 教學大樓到 L 無人機足球，紅線改走南邊經過警衛室和操場，繞過北邊的上坡" style="width:1100px;height:592px;object-fit:contain">
+</div>
+<p class="folio">05 / 12</p>
+<aside>老師建議加入坡度。我們給 110 個點都加上海拔，每段路的花費改成「走這段路等於在平地走幾公尺」，用的是有實測資料支持的 Tobler 健行函數。同樣從 F 到 L，最省力路線只多走 19 公尺，上坡卻從 18.9 公尺降到 6.1 公尺。演算法完全不用改，只換權重。</aside>
+</section>

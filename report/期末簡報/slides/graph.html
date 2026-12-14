@@ -1,0 +1,26 @@
+<section id="graph" class="page" data-transition="fade" style="display:flex;flex-direction:column;gap:64px">
+<div class="head">
+<p class="eyebrow">02　地圖資料</p>
+<h2 class="title">把校園變成一張「圖」</h2>
+</div>
+<div class="split">
+<div class="rail in">
+<p class="xl num" style="color:#1F3D36">110</p>
+<p class="body">個點：地點和路口</p>
+<p class="xl num" style="color:#1F3D36;margin-top:40px">130</p>
+<p class="body">條路：記下距離和形狀</p>
+</div>
+<div class="main in d1" style="padding-top:24px">
+<div class="tbl">
+<div class="tr th" style="grid-template-columns:200px 120px 1fr"><p>點的種類</p><p class="r">數量</p><p>說明</p></div>
+<div class="tr" style="grid-template-columns:200px 120px 1fr"><p class="b">建築</p><p class="r">13</p><p class="g">J 圖書館、B1／B2 宿舍、K 學生餐廳</p></div>
+<div class="tr" style="grid-template-columns:200px 120px 1fr"><p class="b">設施</p><p class="r">18</p><p class="g">6 體育館、靜月湖、停車場</p></div>
+<div class="tr" style="grid-template-columns:200px 120px 1fr"><p class="b">出入口</p><p class="r">2</p><p class="g">主要出入口、北側出入口</p></div>
+<div class="tr" style="grid-template-columns:200px 120px 1fr"><p class="b">路口</p><p class="r">77</p><p class="g">不能選，讓路線沿著真的路轉彎</p></div>
+</div>
+<p class="small" style="margin-top:32px">道路依 OpenStreetMap 重建；海拔取三個衛星地形資料的中位數；13 段樓梯另外標記。</p>
+</div>
+</div>
+<p class="folio">03 / 12</p>
+<aside>地點和路口是「點」，道路是「邊」，邊的權重就是公尺數。總共 110 個點、130 條路，存在 map_data.json。路口很關鍵：只放建築的話，兩棟建築之間只能畫直線；加了路口，路線才會沿著真的路轉彎。</aside>
+</section>

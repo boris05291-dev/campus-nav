@@ -1,0 +1,21 @@
+<section id="tests" class="dark" data-transition="fade" style="display:flex;flex-direction:column;justify-content:space-between">
+<p class="eyebrow">08　測試</p>
+<div style="display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end">
+<div class="in" style="display:flex;flex-direction:column">
+<p class="xl num" style="font-size:160px;color:#EDE9DF">130</p>
+<p class="lead" style="margin-top:16px;color:#EDE9DF">個自動測試，全部通過</p>
+<p class="small" style="margin-top:8px">每次上傳到 GitHub，都會在乾淨的電腦上自動重跑</p>
+</div>
+<div class="in d1" style="width:720px;display:flex;flex-direction:column">
+<div class="ruled" style="padding-bottom:24px">
+<p class="lead num" style="color:#EDE9DF">1,056 組 × 2 種模式</p>
+<p class="small">Python 版和網頁版的路線、步驟、步行時間一模一樣</p>
+</div>
+<div class="ruled">
+<p class="lead num" style="color:#EDE9DF">11,990 組</p>
+<p class="small">110 個點兩兩配對，A* 和 Dijkstra 的總花費都相同</p>
+</div>
+</div>
+</div>
+<aside>我們用 Python 內建的 unittest 寫了 130 個測試。除了演算法，也檢查地圖資料本身有沒有打錯，例如每條路不能比直線短、每個地點都走得到。網頁版是用 JavaScript 另外寫的，所以測試會拿 1056 組起終點讓兩邊各跑一次，結果必須完全一樣。</aside>
+</section>

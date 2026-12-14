@@ -1,0 +1,82 @@
+/* 一種主色（深綠）、一種強調色（路線紅）、中性色；兩種字體；8px 基線 */
+:root {
+  --paper: #F4F1EA;
+  --ink: #1B1F1D;
+  --gray: #5F655F;
+  --rule: #CFC9BC;
+  --main: #1F3D36;
+  --accent: #C2412A;
+  --light: #EDE9DF;
+  --sage: #A9BDB5;
+}
+
+section {
+  padding: 128px;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Noto Sans TC', Arial, sans-serif;
+}
+section.page { padding: 128px 128px 160px; }
+section.dark { background: var(--main); color: var(--light); }
+
+h1, h2, h3 { margin: 0; font-family: 'Noto Serif TC', Georgia, serif; font-weight: 700; }
+p { margin: 0; }
+
+/* 字級：160 / 64 / 40 / 28 / 24 */
+.xl { font-size: 160px; line-height: 160px; font-family: 'Noto Serif TC', Georgia, serif; font-weight: 700; }
+.title { font-size: 64px; line-height: 80px; color: var(--main); }
+.dark .title { color: var(--light); }
+.lead { font-size: 40px; line-height: 56px; font-family: 'Noto Serif TC', Georgia, serif; font-weight: 700; }
+.body { font-size: 28px; line-height: 48px; color: var(--ink); }
+.small { font-size: 24px; line-height: 40px; color: var(--gray); }
+.dark .small { color: var(--sage); }
+.eyebrow { font-size: 24px; line-height: 40px; font-weight: 500; letter-spacing: 4px; color: var(--gray); }
+.dark .eyebrow { color: var(--sage); }
+.accent { color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 版面：左側窄欄 + 右側主欄（非對稱） */
+.head { display: flex; flex-direction: column; gap: 16px; }
+.split { display: flex; flex-direction: row; gap: 64px; align-items: flex-start; }
+.rail { flex: 0 0 352px; display: flex; flex-direction: column; }
+.main { flex: 1; display: flex; flex-direction: column; }
+.ruled { border-top: 1px solid var(--rule); padding-top: 24px; }
+.dark .ruled { border-top: 1px solid #4A6660; }
+
+/* 列表：細線分隔的行 */
+.row { display: flex; flex-direction: row; gap: 48px; padding: 16px 0; border-top: 1px solid var(--rule); }
+.row .k { flex: 0 0 352px; font-size: 28px; line-height: 48px; font-weight: 700; color: var(--ink); }
+.row .v { flex: 1; font-size: 28px; line-height: 48px; color: var(--gray); }
+
+
+.folio { position: absolute; right: 128px; bottom: 64px; width: 200px; text-align: right; font-size: 24px; line-height: 40px; color: var(--gray); font-variant-numeric: tabular-nums; }
+.source { position: absolute; left: 128px; bottom: 64px; width: 1300px; font-size: 24px; line-height: 40px; color: var(--gray); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.in { animation: rise 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.d1 { animation-delay: 120ms; }
+.d2 { animation-delay: 240ms; }
+.d3 { animation-delay: 360ms; }
+/* 資料列：不用表格（表格會自動畫格線），只用橫向細線 */
+.tbl { display: flex; flex-direction: column; }
+.tr { display: grid; column-gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.tr p { font-size: 28px; line-height: 48px; color: var(--ink); }
+.tr.th { padding: 8px 0 16px; border-bottom: 1px solid var(--ink); }
+.tr.th p { font-size: 24px; line-height: 40px; font-weight: 500; color: var(--gray); }
+.tr .r { text-align: right; font-variant-numeric: tabular-nums; }
+.tr .b { font-weight: 700; }
+.tr .g { color: var(--gray); }
+.tr .hl { color: var(--accent); font-weight: 700; }
+.tbl.compact .tr { padding: 12px 0; }
+.tbl.compact .tr p { font-size: 24px; line-height: 40px; }
+.tbl.compact .tr .k { font-size: 24px; font-weight: 700; }
+
+/* 長條：用長度表示時間 */
+.bars { display: flex; flex-direction: column; }
+.bar-row { display: flex; flex-direction: row; align-items: center; gap: 32px; padding: 24px 0; border-top: 1px solid var(--rule); }
+.bar-row .label { flex: 0 0 280px; font-size: 28px; line-height: 48px; font-weight: 700; }
+.bar-row .track { flex: 1; display: flex; flex-direction: row; align-items: center; gap: 24px; }
+.bar-row .fill { height: 16px; background: var(--main); }
+.bar-row .fill.warn { background: var(--accent); }
+.bar-row .val { font-size: 28px; line-height: 48px; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,0 +1,21 @@
+<section id="algos" class="page" data-transition="fade" style="display:flex;flex-direction:column;gap:64px">
+<div class="head">
+<p class="eyebrow">06　三種演算法</p>
+<h2 class="title">A* 做的事最少，但在校園裡不是最快</h2>
+</div>
+<div style="display:flex;flex-direction:column;gap:48px">
+<div class="tbl in">
+<div class="tr th" style="grid-template-columns:1fr 260px 260px 260px 260px"><p>演算法</p><p class="r">處理地點</p><p class="r">檢查道路</p><p class="r">每次時間</p><p class="r">記憶體</p></div>
+<div class="tr" style="grid-template-columns:1fr 260px 260px 260px 260px"><p class="b">Dijkstra</p><p class="r">62.0 個</p><p class="r">78.4 次</p><p class="r hl">0.091 毫秒</p><p class="r">14.0 KB</p></div>
+<div class="tr" style="grid-template-columns:1fr 260px 260px 260px 260px"><p class="b">A*</p><p class="r hl">36.6 個</p><p class="r hl">48.9 次</p><p class="r">0.196 毫秒</p><p class="r hl">8.2 KB</p></div>
+<div class="tr" style="grid-template-columns:1fr 260px 260px 260px 260px"><p class="b">Bellman-Ford</p><p class="r">11.0 輪</p><p class="r">1,878.4 次</p><p class="r">0.543 毫秒</p><p class="r">23.7 KB</p></div>
+</div>
+<div class="split in d1">
+<p class="rail lead">為什麼？</p>
+<p class="main body" style="color:#5F655F">A* 每一步都要用經緯度算一次直線距離，要用到三角函數。校園只有 110 個點，省下的工作抵不過多算的時間。三種演算法找到的距離，1,056 組完全一樣。</p>
+</div>
+</div>
+<p class="source">33 個可選地點兩兩配對共 1,056 組，每組各跑 20 次取平均；紅字為該項最好的數字。</p>
+<p class="folio">07 / 12</p>
+<aside>我們把 33 個可選的地點兩兩配對，共 1056 組，三種演算法各跑 20 次取平均。A* 處理的地點和檢查的道路只有 Dijkstra 的六成，記憶體也最少；但時間反而比較慢，因為它每一步都要用經緯度算直線距離，三角函數比較貴。Bellman-Ford 每輪都要檢查全部道路，最慢。</aside>
+</section>

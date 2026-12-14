@@ -1,0 +1,21 @@
+<section id="scale" class="page" data-transition="fade" style="display:flex;flex-direction:column;gap:64px">
+<div class="head">
+<p class="eyebrow">07　規模實驗</p>
+<h2 class="title">地圖放大到 1 萬個點，差距才看得出來</h2>
+</div>
+<div style="display:flex;flex-direction:column;gap:48px">
+<div class="bars in">
+<p class="small" style="margin-bottom:8px">1 萬個點的方格地圖，找一次路要花的時間（長度就是時間）</p>
+<div class="bar-row"><p class="label">A*</p><div class="track"><div class="fill" style="width:6px"></div><p class="val">3.45 毫秒</p></div></div>
+<div class="bar-row"><p class="label">Dijkstra</p><div class="track"><div class="fill" style="width:16px"></div><p class="val">8.99 毫秒</p></div></div>
+<div class="bar-row" style="border-bottom:1px solid #CFC9BC"><p class="label">Bellman-Ford</p><div class="track"><div class="fill warn" style="width:1100px"></div><p class="val accent">623 毫秒</p></div></div>
+</div>
+<div class="split in d1">
+<p class="rail lead">所以</p>
+<p class="main body" style="color:#5F655F">A* 比 Dijkstra 快約 2.6 倍；Bellman-Ford 每次要 0.6 秒，導航要馬上回應，幾千個點以上就不適合用它。</p>
+</div>
+</div>
+<p class="source">每張地圖隨機 30 組起終點，各跑 5 次取平均。另外也測了 100～10 萬個點，完整數字在書面報告。</p>
+<p class="folio">08 / 12</p>
+<aside>校園只有 110 個點，三種都不到 1 毫秒，比不出差別。所以我們把地圖放大，用 100 到 10 萬個點的方格地圖測試。這張圖是 1 萬個點的結果，長條的長度就是時間：A* 只要 3.45 毫秒，比 Dijkstra 快約 2.6 倍；Bellman-Ford 要 623 毫秒，長到超出其他兩條非常多。用最小平方法擬合斜率，Dijkstra 是 1.00、A* 是 0.96、Bellman-Ford 是 1.49，和理論推導相符。</aside>
+</section>
