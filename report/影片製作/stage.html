@@ -1,0 +1,372 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#E8EDDF;font-family:"Microsoft JhengHei",sans-serif;position:relative}
+body>*{position:absolute;left:0;top:0}
+#rig{transform-origin:0 0}
+#rig svg{display:block}
+canvas{width:1920px;height:1080px}
+.panel{overflow:hidden;border-radius:22px;background:#F4F6EF;box-shadow:0 14px 40px rgba(28,42,34,.18)}
+.panel svg{width:100%;height:100%;display:block}
+.im{border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.42);transform-origin:50% 50%;display:block}
+svg text{font-family:"Microsoft JhengHei",sans-serif;font-weight:700}
+</style></head><body>
+<div id="bg" style="width:1920px;height:1080px"></div>
+<div id="rig"><svg id="map3d"></svg></div>
+<canvas id="under" width="1920" height="1080"></canvas>
+<div id="p0" class="panel"><svg></svg></div><div id="p1" class="panel"><svg></svg></div><div id="p2" class="panel"><svg></svg></div>
+<img id="web" class="im" src="img/web.png"><img id="pareto" class="im" src="img/profile.png"><img id="desktop" class="im" src="../../docs/images/route.png">
+<img id="quality" class="im" src="img/quality.png"><img id="phone" class="im" src="img/phone.png">
+<canvas id="over" width="1920" height="1080"></canvas>
+<img id="qr" src="../../docs/slides/qr.svg" style="display:none">
+<img id="still" style="width:1920px;height:1080px;opacity:0">
+<div id="black" style="width:1920px;height:1080px;background:#000;opacity:0"></div>
+<script src="../../docs/map_data.js"></script><script src="../../docs/elevation_sources.js"></script><script src="../../docs/pathfinder.js"></script>
+<script src="../../docs/scenery.js"></script><script src="../../docs/map.js"></script>
+<script>
+// 每一格畫面都由 render(秒) 算出來：沒有計時器、沒有亂數，同一秒永遠畫出同一張
+const G=buildGraph(MAP_DATA), P=G.places, $=id=>document.getElementById(id);
+const C={sign:"#1E4634",sign2:"#2B5C45",paper:"#E8EDDF",ink:"#1C2A22",muted:"#56685C",gold:"#FFD54F",red:"#E53935",blue:"#1E63C8",orange:"#F29D0E",easy:"#00897B",leaf:"#A9C48A",start:"#2E7D32",end:"#C62828"};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,p)=>a+(b-a)*p;
+// 貝茲曲線緩動：把 0～1 的進度變成有快有慢的進度（四個數字和 CSS 的 cubic-bezier 一樣）
+function bez(x1,y1,x2,y2){return x=>{x=clamp(x);if(x===0||x===1)return x;let a=0,b=1,t=x;for(let i=0;i<24;i++){t=(a+b)/2;const v=3*(1-t)*(1-t)*t*x1+3*(1-t)*t*t*x2+t*t*t;v<x?a=t:b=t}return 3*(1-t)*(1-t)*t*y1+3*(1-t)*t*t*y2+t*t*t}}
+const IO=bez(.65,0,.35,1), CRANE=bez(.3,0,.25,1), OUT=x=>1-Math.pow(1-clamp(x),3), BACK=bez(.34,1.4,.44,1), LIN=x=>clamp(x);
+const pr=(t,a,b,e=IO)=>e((t-a)/(b-a));
+const vis=(t,a,b,i=.35,o=.35)=>clamp((t-a)/i)*clamp((b-t)/o);
+let g;  // 目前要畫的畫布
+const cu=$("under").getContext("2d"), co=$("over").getContext("2d");
+const F=(px,w="bold")=>w+" "+px+'px "Microsoft JhengHei"';
+// 寫一行字：內容、位置、字級、顏色
+function txt(s,x,y,px,col,o={}){g.save();g.globalAlpha*=o.a??1;g.font=F(px,o.w);g.fillStyle=col;g.textAlign=o.al||"left";g.textBaseline=o.bl||"alphabetic";if(o.ls)g.letterSpacing=o.ls+"px";
+  if(o.sh){g.shadowColor=o.sh;g.shadowBlur=o.sb||18}g.fillText(s,x,y);g.restore()}
+const tw=(s,px)=>{g.save();g.font=F(px);const w=g.measureText(s).width;g.restore();return w};
+// 畫圓角方塊，可以加陰影和外框
+function box(x,y,w,h,r,fill,o={}){g.save();g.globalAlpha*=o.a??1;if(o.shadow){g.shadowColor=o.shadow;g.shadowBlur=o.blur||30;g.shadowOffsetY=o.dy||10}g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();g.shadowColor="transparent";if(o.stroke){g.strokeStyle=o.stroke;g.lineWidth=o.lw||3;g.stroke()}g.restore()}
+// 畫膠囊形標籤，寬度照字數算
+function pill(s,cx,cy,px,bg,fg,o={}){const w=tw(s,px)+px*1.2,h=px*1.75,k=o.k??1;g.save();g.globalAlpha*=o.a??1;g.translate(cx,cy);g.scale(k,k);box(-w/2,-h/2,w,h,o.r??h/2,bg,{shadow:o.shadow??"rgba(0,0,0,.22)",blur:16,dy:5,stroke:o.stroke});txt(s,0,px*.04,px,fg,{al:"center",bl:"middle"});g.restore()}
+// 畫一個圓點
+function dot(x,y,r,f,s="#fff",lw=2){if(r<=0)return;g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=f;g.fill();if(lw){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+// 把一串點連成折線
+function poly(pts,col,w,o={}){if(pts.length<2)return;g.save();g.globalAlpha*=o.a??1;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.strokeStyle=col;g.lineWidth=w;g.lineCap=o.cap||"round";g.lineJoin="round";if(o.dash){g.setLineDash(o.dash);g.lineDashOffset=o.off||0}g.stroke();g.restore()}
+// 折線的長度表；cut(p) 取前面 p 比例，at(p) 取那一點
+function measured(pts){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const T=L[L.length-1];
+  const at=p=>{const d=clamp(p)*T;let i=1;while(i<L.length-1&&L[i]<d)i++;const q=(d-L[i-1])/((L[i]-L[i-1])||1);return [mix(pts[i-1][0],pts[i][0],q),mix(pts[i-1][1],pts[i][1],q)]};
+  const cut=p=>{const d=clamp(p)*T,r=[pts[0]];for(let i=1;i<pts.length&&L[i]<d;i++)r.push(pts[i]);r.push(at(p));return r};return{pts,T,at,cut}}
+
+// ===== 資料：全部用程式自己的演算法算 =====
+const run=(f,a,b,s=false)=>{const c={},r=f(G,a,b,s,c);return{path:r[0],cost:r[1],c}};
+const FL=run(dijkstra,"F","L"), EASY=run(dijkstra,"F","L",true), flLine=measured(routePoints(G,FL.path));
+const MF=paretoRoutes(G,"M","F"), mfPick=[MF[0],MF[2],MF[MF.length-1]].map(r=>measured(routePoints(G,r[0])));
+const RACE=[dijkstra,aStar,bellmanFord].map(f=>run(f,"P1","gateN")), raceLine=measured(routePoints(G,RACE[0].path));
+if(new Set(RACE.map(r=>r.cost.toFixed(6))).size!==1||new Set(RACE.map(r=>r.path.join())).size!==1)throw new Error("三種演算法的路線不一樣");
+const Q=dataQuality(G,ELEVATION_SOURCES), SV=surveyedPlaces(ELEVATION_SOURCES);
+const byE=G.order.slice().sort((a,b)=>P[a].elevation-P[b].elevation), LOW=byE[0], HIGH=byE[byE.length-1];
+const STOP=G.order.filter(i=>P[i].type!=="junction"), byX=G.order.slice().sort((a,b)=>P[a].x-P[b].x);
+// 把一條路線變成高低起伏的資料：[走了幾公尺, 海拔, 累積爬升]
+function profile(path){let d=0,up=0;const r=[[0,P[path[0]].elevation,0]];for(let i=1;i<path.length;i++){d+=distanceBetween(G,path[i-1],path[i]);const c=P[path[i]].elevation-P[path[i-1]].elevation;if(c>0)up+=c;r.push([d,P[path[i]].elevation,up])}return r}
+const PF=[profile(FL.path),profile(EASY.path)];
+window.INFO={race:RACE.map(r=>[r.cost,r.c.visited,r.c.checked,r.c.steps.length]),prof:PF.map(p=>p[p.length-1]),Q,low:[LOW,P[LOW].elevation],high:[HIGH,P[HIGH].elevation],mf:MF.map(r=>[r[1],r[2]])};
+
+// ===== 地圖 =====
+const VB=mapViewBox(G), K=3;
+drawCampusMap($("map3d"),G,null);
+$("map3d").setAttribute("width",VB[2]*K);$("map3d").setAttribute("height",VB[3]*K);
+const layers=[...$("map3d").children];  // 0 底圖 1 樹 2 道路 3 路線 4 地點
+let M;
+// 擺鏡頭：把平面地圖轉成有傾斜、有旋轉的立體視角
+function rig(c){ // c：對準點、放大倍數、傾斜、旋轉、畫面位置
+  M=new DOMMatrix().translate(c.sx,c.sy);
+  const pm=new DOMMatrix();pm.m34=-1/(c.d||2200);M=M.multiply(pm).rotateAxisAngle(1,0,0,c.rx||0).rotateAxisAngle(0,0,1,c.rz||0).scale(c.s,c.s,c.s).translate(-c.cx,-c.cy);
+  $("rig").style.transform=M.translate(VB[0],VB[1]).scale(1/K,1/K,1).toString();
+}
+const pj=(x,y,z=0)=>{const q=M.transformPoint(new DOMPoint(x,y,z,1));return[q.x/q.w,q.y/q.w]};
+const pjs=(pts,z=0)=>pts.map(p=>pj(p[0],p[1],z));
+const mixCam=(a,b,p)=>{const r={};for(const k in a)r[k]=mix(a[k],b[k],p);return r};
+// 設定地圖、地名、道路的透明度
+function showMap(o,labels=1,roads=1){$("rig").style.opacity=o;$("rig").style.display=o>0?"":"none";layers[4].style.opacity=labels;layers[2].style.opacity=roads}
+const ZE=1.55, zOf=(id,r)=>(P[id].elevation-P[LOW].elevation)*ZE*r;
+// 沿著一條路，高度在兩端之間內插（畫「升起來」的路網）
+function edge3(e,r){const m=measured(e.path),a=zOf(e.from,r),b=zOf(e.to,r);let d=0;return e.path.map((p,i)=>{if(i)d+=Math.hypot(p[0]-e.path[i-1][0],p[1]-e.path[i-1][1]);return pj(p[0],p[1],mix(a,b,d/(m.T||1)))})}
+const heat=id=>{const k=(P[id].elevation-85)/57;return `rgb(${mix(47,229,k)|0},${mix(111,90,k)|0},${mix(176,53,k)|0})`};
+
+// 圖片：中心位置、寬、旋轉、透明度
+const RATIO={web:9/16,pareto:9/16,quality:9/16,desktop:807/1900,phone:800/390};
+// 擺一張截圖
+function img(id,cx,cy,w,o={}){const n=$(id),h=w*RATIO[id];n.style.width=w+"px";n.style.height=h+"px";n.style.opacity=o.a??1;n.style.display=(o.a??1)>0?"block":"none";
+  n.style.transform=`translate(${cx-w/2}px,${cy-h/2}px) perspective(1600px) rotateX(${o.rx||0}deg) rotateZ(${o.r||0}deg) scale(${o.k??1})`}
+// 畫左右漸層的底色，讓字看得清楚
+function grad(x0,x1,c0,c1,a=1){const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,c0);q.addColorStop(1,c1);g.save();g.globalAlpha*=a;g.fillStyle=q;g.fillRect(0,0,1920,1080);g.restore()}
+const fill=(c,a)=>{if(a<=0)return;g.save();g.globalAlpha*=a;g.fillStyle=c;g.fillRect(0,0,1920,1080);g.restore()};
+
+// ===== 片頭 + 第 1 段：同一個鏡頭不切（特寫路線 → 拉高 → 山坡 → 回到平面找路）=====
+const mid=[mix(P.F.x,P.L.x,.5),225];
+const CAM={title:{cx:860,cy:300,s:1.12,rx:38,rz:-7,sx:1470,sy:520},hill:{cx:905,cy:330,s:1.46,rx:63,rz:-16,sx:960,sy:640},hill2:{cx:930,cy:320,s:1.46,rx:64,rz:13,sx:930,sy:650},ask:{cx:800,cy:275,s:1.9,rx:0,rz:0,sx:1110,sy:480}};
+// 片頭和第 1 段（0～33.5 秒）
+function opening(t){
+  const pen=.06+.94*pr(t,0,3.5,bez(.35,.1,.35,1)), pt=flLine.at(pen), crane=pr(t,.7,3.7,CRANE);
+  const close={cx:pt[0],cy:pt[1],s:4.1,rx:54,rz:-12,sx:960,sy:590};
+  let c=mixCam(close,CAM.title,crane);
+  c=mixCam(c,CAM.hill,pr(t,5.3,8.2));
+  c=mixCam(c,CAM.hill2,pr(t,8.0,17.6,bez(.35,0,.65,1)));
+  c=mixCam(c,CAM.ask,pr(t,18.0,20.0));
+  c.s*=1+.035*pr(t,20,29,LIN);
+  rig(c);
+  const rise=pr(t,7.2,9.6)*(1-pr(t,17.7,19));
+  $("bg").style.background="#E8EDDF";
+  showMap(1,1-pr(t,6.6,7.4,LIN)+pr(t,18.9,19.7,LIN),1-.55*rise);
+  g=cu;
+  // 山坡的高度：路網依真實海拔升起
+  if(rise>0){
+    fill("rgba(232,237,223,.52)",rise);
+    G.edges.forEach(e=>{poly(pjs(e.path),"rgba(28,42,34,.16)",5,{a:rise})});
+    G.order.forEach(id=>{const a=pj(P[id].x,P[id].y,0),b=pj(P[id].x,P[id].y,zOf(id,rise));poly([a,b],"rgba(28,42,34,.22)",1.6,{a:rise})});
+    G.edges.forEach(e=>{const l=edge3(e,rise);poly(l,"#fff",11,{a:rise});const q=g.createLinearGradient(...l[0],...l[l.length-1]);q.addColorStop(0,heat(e.from));q.addColorStop(1,heat(e.to));poly(l,q,6.5,{a:rise})});
+    STOP.forEach(id=>{const k=pr(t,11.1+(byX.indexOf(id)/110)*1.7,11.5+(byX.indexOf(id)/110)*1.7,BACK),b=pj(P[id].x,P[id].y,zOf(id,rise));dot(b[0],b[1],10*k*rise,C.sign,"#fff",3)});
+    // 最低、最高、相差 57 公尺
+    const m=pr(t,13.8,14.7)*rise;
+    if(m>0){fill("rgba(232,237,223,.3)",m);
+      const lo=pj(P[LOW].x,P[LOW].y,0), hi=pj(P[HIGH].x,P[HIGH].y,zOf(HIGH,rise)), top=pj(P[LOW].x,P[LOW].y,zOf(HIGH,rise)), end=[mix(hi[0],top[0],m),mix(hi[1],top[1],m)];
+      poly([hi,end],C.end,5,{dash:[16,12]});
+      const v=pr(t,14.5,15.5);poly([lo,[mix(lo[0],top[0],v),mix(lo[1],top[1],v)]],C.end,9);
+      dot(lo[0],lo[1],15*m,C.blue,"#fff",4);dot(hi[0],hi[1],15*m,C.end,"#fff",4);
+      pill("最高 "+Math.round(P[HIGH].elevation)+" 公尺　女生宿舍",hi[0]+40,hi[1]-62,36,"#fff",C.end,{a:m});
+      pill("最低 "+Math.round(P[LOW].elevation)+" 公尺　北側出入口",lo[0]-120,lo[1]+66,36,"#fff",C.blue,{a:m});
+      const n=Math.round((P[HIGH].elevation-P[LOW].elevation)*v);
+      g.save();g.globalAlpha=pr(t,14.3,14.8,LIN)*(1-pr(t,17.6,18.1,LIN));box(880,56,500,270,28,C.sign,{shadow:"rgba(0,0,0,.25)"});txt("最高和最低相差",920,116,36,C.leaf);txt(n,912,290,180,"#fff",{ls:-4});txt("公尺",1180,284,60,"#fff");g.restore();
+    }
+    txt("依真實海拔升起（高度放大顯示）",1860,60,28,C.muted,{al:"right",a:rise*pr(t,8.6,9.4,LIN)});
+  }
+  g=cu;
+  // 片頭的紅線
+  const ra=1-pr(t,6.4,7.2,LIN);
+  if(ra>0){const l=pjs(flLine.cut(pen)),w=c.s*4.2;poly(l,"#fff",w+7,{a:ra});poly(l,C.red,w,{a:ra});const a=pj(P.F.x,P.F.y),b=pj(...pt);g.save();g.globalAlpha=ra;dot(a[0],a[1],w*1.35,C.start,"#fff",5);dot(b[0],b[1],w*1.35,C.end,"#fff",5);g.restore()}
+  // 標題
+  const ta=pr(t,1.9,2.9,LIN)*(1-pr(t,5.3,5.9,LIN));
+  if(ta>0){grad(860,1420,"rgba(20,48,36,1)","rgba(20,48,36,0)",ta);
+    const up=(a)=>36*(1-pr(t,a,a+.7,OUT));
+    txt("大一程式設計期末專題・實踐大學高雄校區",120,330+up(2),36,C.leaf,{a:ta*pr(t,2,2.6,LIN)});
+    txt("校園最短路徑導航",112,480+up(2.15),124,"#fff",{a:ta*pr(t,2.15,2.75,LIN)});
+    txt("哪條路最近？哪條最不累？",120,590+up(2.6),56,C.gold,{a:ta*pr(t,2.6,3.2,LIN)});
+    txt("A115510310 張栢睿　　A115510326 余朋軒",120,716+up(2.9),36,"#E8EDDF",{a:ta*pr(t,2.9,3.5,LIN)});
+  }
+  // 從宿舍到教室
+  const q=pr(t,19.6,20.2,LIN)*(1-pr(t,29.2,29.8,LIN));
+  if(q>0){g.save();g.globalAlpha=q;grad(200,900,"rgba(20,48,36,.95)","rgba(20,48,36,0)");
+    const cols=[C.red,C.orange,C.blue];
+    mfPick.forEach((m,i)=>{const p=pr(t,21.3+i*.75,23.2+i*.75);if(p>0){const pulse=t>25?(.5+.5*Math.max(0,Math.sin((t-25)*2.1-i*2.1))):1;const l=pjs(m.cut(p));poly(l,"#fff",17,{a:pulse});poly(l,cols[i],10,{a:pulse,dash:[22,18]})}});
+    [["M","M 男生宿舍",C.start],["F","F 教學大樓",C.end]].forEach(([id,s,c],i)=>{const k=pr(t,20.1+i*.5,20.6+i*.5,BACK),b=pj(P[id].x,P[id].y);dot(b[0],b[1],19*k,c,"#fff",6);if(k>0)pill(s,b[0]+(i?0:-40),b[1]+(i?64:-60),40,c,"#fff",{k})});
+    [["怎麼走？",21.2],["要走多久？",23.1],["要爬多少坡？",25.1]].forEach(([s,a],i)=>{const k=pr(t,a,a+.5,BACK),hot=i==2?pr(t,25.6,26,LIN):0;if(k>0){const w=tw(s,64)+80;g.save();g.translate(110+w/2,330+i*165);g.scale(k,k);box(-w/2,-62,w,124,26,hot>.5?C.gold:"#fff",{shadow:"rgba(0,0,0,.3)"});txt(s,0,4,64,hot>.5?C.ink:C.sign,{al:"center",bl:"middle"});g.restore()}});
+    g.restore()}
+  // 所以我們做了一個校園導航程式：真的程式畫面升起
+  const w=pr(t,29.15,30.5,bez(.2,.8,.2,1));
+  if(t>29.1){fill(C.sign,.93*pr(t,29.1,29.9,LIN));img("web",960,mix(1420,475,w),1480*(1+.025*pr(t,30.5,33.6,LIN)),{rx:18*(1-w),a:1})}
+}
+
+// ===== 段落標題：同一條路線，一段走一站 =====
+const TITLES={2:["把校園變成一張圖","110 個點、130 條路，每條路記錄距離"],3:["示範：找路線","663 公尺、步行約 11 分鐘"],4:["最省力路線和所有選擇","多走 19 公尺，少爬 12.8 公尺"],5:["三種演算法比較","同一段路，看誰找得比較省事"],6:["資料可不可靠","118 條路實地走過確認"],7:["網頁版和測試","手機也能用；130 個自動測試全部通過"],8:["結尾","下一步，還有網頁版的 QR code"]};
+// 第 n 段的標題卡
+function card(n,t){ // t：這張標題卡開始後幾秒
+  $("bg").style.background=C.sign;
+  const a=(n-2)/7,b=(n-1)/7,p=mix(a,b,pr(t,.2,1.25)),f=flLine.at(mix(a,b,pr(t,.05,1.45)));
+  rig({cx:f[0],cy:f[1],s:3.1+.12*pr(t,0,2.2,LIN),rx:46,rz:-12,sx:1400,sy:560});
+  showMap(.2,0,1);
+  g=cu;fill("rgba(30,70,52,.25)",1);
+  const all=pjs(flLine.pts);poly(all,"rgba(255,255,255,.3)",12);
+  const l=pjs(flLine.cut(p));poly(l,"#fff",25);poly(l,C.red,17);
+  for(let i=0;i<8;i++){const q=pj(...flLine.at(i/7)),on=i<n-1,now=i===n-1,k=now?pr(t,1.0,1.4,BACK):1;dot(q[0],q[1],now?mix(15,40,k):on?20:15,now&&k>0?C.gold:on?"#fff":"#6E8F7C",C.sign,5);if(now&&k>.05)txt(n,q[0],q[1]+2,44*k,C.ink,{al:"center",bl:"middle"})}
+  grad(560,1300,"rgba(30,70,52,1)","rgba(30,70,52,0)");
+  const x=130,s=TITLES[n],u=OUT((t-.12)/.6);
+  txt("第 "+n+" 段 / 8",x,400,40,C.leaf,{a:clamp((t-.05)/.3)});
+  txt(s[0],x-4+50*(1-u),530,s[0].length>8?100:120,"#fff",{a:clamp((t-.12)/.35)});
+  txt(s[1],x,630,46,"#E8EDDF",{a:clamp((t-.35)/.4)});
+}
+
+// ===== 第 2 段：地圖變成圖 =====
+const lenEdges=G.edges.filter(e=>e.distance>=25), W0=G.edges.find(e=>(e.from==="jN2"||e.to==="jN2")&&e.distance>30)||G.edges[0];
+const midOf=e=>measured(e.path).at(.5);
+const HOT=lenEdges.map(e=>[e,midOf(e)]).sort((a,b)=>Math.hypot(a[1][0]-905,a[1][1]-300)-Math.hypot(b[1][0]-905,b[1][1]-300))[0][0];
+// 第 2 段：地圖變成地點和道路（35.3～61 秒）
+function graphScene(t){
+  const wide={cx:VB[0]+VB[2]/2,cy:VB[1]+VB[3]/2,s:Math.min(1800/VB[2],930/VB[3]),rx:0,rz:0,sx:960,sy:475}, hp=midOf(HOT);
+  const near={cx:hp[0],cy:hp[1],s:3.6,rx:0,rz:0,sx:960,sy:500};
+  const z=pr(t,46.6,48.2);let c=mixCam(wide,near,z);c.s*=1+.03*pr(t,48.2,54,LIN);rig(c);
+  $("bg").style.background="#F2F5EA";
+  showMap(1-.86*pr(t,35.2,37.2),1-pr(t,35.2,36.2,LIN),1-pr(t,35.2,36.6,LIN));
+  g=cu;
+  const s=c.s/1.45;
+  G.edges.forEach(e=>{const x=e.path[0][0],a=39.05+((x-VB[0])/VB[2])*2.0,p=pr(t,a,a+.7);if(p>0)poly(pjs(measured(e.path).cut(p)),C.sign2,mix(5,9,z))});
+  byX.forEach((id,i)=>{const a=35.6+i/110*2.6,k=pr(t,a,a+.35,BACK),q=pj(P[id].x,P[id].y),j=P[id].type==="junction";dot(q[0],q[1],(j?7.5:13)*k*mix(1,1.7,z),j?"#8A978F":PLACE_COLORS[P[id].type]||PLACE_COLORS.facility,"#fff",3)});
+  const tag=(s1,s2,a,b)=>{const v=vis(t,a,b,.3,.3);if(v>0){box(90,700,430,170,24,"#fff",{a:v,shadow:"rgba(28,42,34,.2)"});txt(s1,130,810,84,C.sign,{a:v});txt(s2,250,800,40,C.muted,{a:v})}};
+  tag("點","建築、路口",35.7,39.0);tag("線","兩點之間的路",39.05,42.0);
+  const cv=vis(t,42.1,46.6,.3,.35);
+  if(cv>0){[[110,"個點",42.3],[130,"條路",43.6]].forEach(([n,u,a],i)=>{const p=pr(t,a,a+1.0,OUT),v=cv*pr(t,a-.15,a+.15,LIN);if(v>0){box(90,560+i*180,470,160,24,i?C.sign2:C.sign,{a:v,shadow:"rgba(28,42,34,.25)"});txt(Math.round(n*p),130,678+i*180,118,"#fff",{a:v});txt(u,370,672+i*180,54,C.gold,{a:v})}})}
+  // 每條路的公尺數
+  if(z>0){lenEdges.forEach(e=>{if(e===HOT)return;const m=midOf(e),q=pj(...m);if(q[0]<60||q[0]>1860||q[1]<50||q[1]>900)return;const a=47.6+Math.abs(q[0]-960)/960*1.1,k=pr(t,a,a+.4,BACK);if(k>0)pill(e.distance+" 公尺",q[0],q[1],32,"#fff",C.sign,{k,r:12,a:1-.6*pr(t,49.7,50.3,LIN)})});
+    const h=pr(t,49.7,50.5),q=pj(...hp),k0=pr(t,47.6,48,BACK);
+    if(h>0)poly(pjs(measured(HOT.path).cut(h)),C.gold,20),poly(pjs(measured(HOT.path).cut(h)),C.sign,7);
+    [HOT.from,HOT.to].forEach(id=>{const r=pj(P[id].x,P[id].y);dot(r[0],r[1],mix(12,20,h),h>0?C.end:"#8A978F","#fff",4)});
+    if(k0>0)pill(HOT.distance+" 公尺",q[0],q[1],mix(32,58,h),h>.3?C.gold:"#fff",C.ink,{k:k0,r:18});
+    const v=pr(t,50.4,50.9,LIN)*(1-pr(t,53.8,54.2,LIN));if(v>0){box(90,90,760,190,26,C.sign,{a:v,shadow:"rgba(0,0,0,.25)"});txt("權重 = 這條路的公尺數",136,176,56,"#fff",{a:v});txt("演算法就是在找權重加起來最小的路",136,242,36,C.leaf,{a:v})}}
+  // 一份 JSON，兩個版本
+  const j=pr(t,54.0,54.7,LIN);
+  if(j>0){fill(C.sign,j*.97);g=co;const u=pr(t,54.2,55.0,OUT),x=110,y=250+60*(1-u);g.save();g.globalAlpha=u;
+    box(x,y,800,520,24,"#13201B",{shadow:"rgba(0,0,0,.45)",blur:50,stroke:"rgba(255,255,255,.14)",lw:2});
+    txt("data/map_data.json",x+40,y+66,36,C.leaf);
+    const e=MAP_DATA.edges[0],L=[['"nodes": [ … ],',"#9FBCAA"],['"edges": [',"#9FBCAA"],['  { "from": "'+e.from+'", "to": "'+e.to+'",',"#E8EDDF"],['    "distance_m": '+e.distance_m+',',C.gold],['    "path": [['+e.path[0]+'], … ] },',"#E8EDDF"],['  …　共 130 條',"#9FBCAA"],[']',"#9FBCAA"]];
+    L.forEach(([s,c2],i)=>{const n=clamp((t-54.7-i*.22)/.35);g.save();g.beginPath();g.rect(x,y+90,40+740*n,430);g.clip();txt(s,x+40,y+140+i*54,34,c2);g.restore()});
+    g.restore();
+    [["desktop","Python 版",270,56.95],["web","網頁版",700,58.0]].forEach(([id,s,cy,a])=>{const p=pr(t,a,a+.55),k=pr(t,a+.4,a+1.0,BACK);
+      if(p>0){const pts=measured([[910,510],[1040,510],[1040,cy],[1190,cy]]);poly(pts.cut(p),C.gold,7);const q=pts.at(p);dot(q[0],q[1],10,C.gold,"#fff",3)}
+      if(k>0){const w=id==="desktop"?640:560;img(id,1510,cy,w,{k:Math.max(k,.01)});txt(s,1510,cy-w*RATIO[id]/2-24,40,"#fff",{al:"center",a:clamp((k-.4)*2)})}});
+  }
+}
+
+// ===== 第 4 段：坡度換算 + 兩條路線的高低起伏 =====
+const tob=s=>Math.exp(3.5*(Math.abs(s+.05)-.05));
+// 第 4 段：坡度換算和兩條路線比較（101～115 秒）
+function slopeScene(t){
+  $("bg").style.background=C.paper;showMap(0);g=cu;
+  const a1=1-pr(t,108.2,108.7,LIN);
+  if(a1>0){g.save();g.globalAlpha=a1;
+    const s=.05*pr(t,102.4,103.2)+.05*pr(t,104.0,104.8)+.10*pr(t,106.3,107.2), eq=100*tob(s), x0=150,y0=560,L=1000,x1=x0+L,y1=y0-L*s*1.0;
+    txt("Tobler 健行函數",150,130,60,C.sign);txt("坡度越陡，同樣 100 公尺「等於」越長的平地",150,195,38,C.muted);
+    g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.lineTo(x1,y0+34);g.lineTo(x0,y0+34);g.closePath();g.fillStyle=C.leaf;g.fill();poly([[x0,y0],[x1,y1]],C.sign,12);
+    const w=((t-101.3)*.2)%1,wx=mix(x0,x1,w),wy=mix(y0,y1,w)-6,sw=Math.sin(t*9);
+    g.save();g.globalAlpha*=clamp(w/.06)*clamp((1-w)/.06);g.translate(wx,wy);g.strokeStyle=C.end;g.lineWidth=11;g.lineCap="round";g.beginPath();g.moveTo(0,-46);g.lineTo(19*sw,0);g.moveTo(0,-46);g.lineTo(-19*sw,0);g.moveTo(0,-46);g.lineTo(4,-94);g.moveTo(3,-82);g.lineTo(22*-sw,-54);g.stroke();dot(7,-116,17,C.end,"#fff",0);g.restore();
+    txt("坡度",1330,330,44,C.muted);txt(Math.round(s*100)+"%",1320,500,170,s>.15?C.end:C.sign,{ls:-4});
+    const bar=(y,n,c,l)=>{const w2=n*5.1;box(150,y,w2,84,16,c);txt(l,176,y+44,38,"#fff",{bl:"middle"});txt(Math.round(n)+" 公尺",150+w2+26,y+44,56,c,{bl:"middle"})};
+    bar(660,100,C.muted,"走一段上坡");bar(772,eq,s>.15?C.end:C.easy,"等於平地");
+    txt("花費 = 距離 × e",1080,160,42,C.ink);txt("3.5 ×（|坡度 + 0.05| − 0.05）",1080+tw("花費 = 距離 × e",42)+6,134,30,C.ink);
+    g.restore()}
+  const a2=pr(t,108.5,109.0,LIN);
+  if(a2>0){g.save();g.globalAlpha=a2;
+    const X=d=>170+d*1.62,Y=e=>800-(e-88)*10.4;
+    txt("兩條路線的高低起伏",130,104,58,C.sign);txt("F 教學大樓 → L 無人機足球（依地圖資料的海拔畫出來）",130,158,32,C.muted);
+    [90,100,110,120,130,140].forEach(e=>{poly([[150,Y(e)],[1290,Y(e)]],"rgba(28,42,34,.13)",2);txt(e,138,Y(e),28,C.muted,{al:"right",bl:"middle"})});
+    txt("海拔（公尺）",60,205,26,C.muted);txt("走了幾公尺 →",1290,850,28,C.muted,{al:"right"});
+    [[0,C.red],[1,C.easy]].forEach(([i,c])=>{const m=measured(PF[i].map(p=>[X(p[0]),Y(p[1])])),p=pr(t,108.8+i*.35,110.6+i*.35);
+      const l=m.cut(p),e=l[l.length-1];g.save();g.beginPath();l.forEach((q,k)=>k?g.lineTo(...q):g.moveTo(...q));g.lineTo(e[0],Y(88));g.lineTo(l[0][0],Y(88));g.closePath();g.globalAlpha*=.13;g.fillStyle=c;g.fill();g.restore();
+      poly(l,"#fff",16);poly(l,c,9);dot(e[0],e[1],13,c,"#fff",4);
+      // 上坡的部分加粗標出來
+      const h=pr(t,111.7,112.3,LIN);if(h>0)for(let k=1;k<PF[i].length;k++)if(PF[i][k][1]>PF[i][k-1][1]+.05)poly([[X(PF[i][k-1][0]),Y(PF[i][k-1][1])],[X(PF[i][k][0]),Y(PF[i][k][1])]],c,22,{a:h*.55})});
+    const row=(i,y,c,name)=>{const p=PF[i][PF[i].length-1],k=pr(t,109.2+i*.4,109.6+i*.4,OUT),h=pr(t,111.6,112.7,OUT);box(1350,y,500,190,22,"#fff",{a:k,shadow:"rgba(28,42,34,.16)"});box(1350,y,14,190,7,c,{a:k});txt(name,1394,y+52,34,C.muted,{a:k});
+      txt(Math.round(p[0])+" 公尺",1394,y+116,58,c,{a:k});txt("爬 "+(p[2]*h).toFixed(1)+" 公尺",1394,y+168,40,C.ink,{a:h>0?1:0})};
+    row(0,180,C.red,"最短路線");row(1,390,C.easy,"最省力路線");
+    const d1=pr(t,110.3,110.7,BACK);if(d1>0&&t<115.5)pill("多走 "+Math.round(PF[1].at(-1)[0]-PF[0].at(-1)[0])+" 公尺",1470,636,40,C.sign,"#fff",{k:d1});
+    const d2=pr(t,112.4,112.8,BACK);if(d2>0){pill("少爬 "+(PF[0].at(-1)[2]-PF[1].at(-1)[2]).toFixed(1)+" 公尺",1500,724,46,C.gold,C.ink,{k:d2});
+      for(let i=0;i<4;i++){const k=pr(t,112.9+i*.22,113.2+i*.22,BACK);if(k>0){const y=862-i*44;box(1730,y+(1-k)*-40,116,38,5,C.sign2,{a:clamp(k)});for(let q=0;q<3;q++)box(1744+q*33,y+10+(1-k)*-40,20,18,3,C.gold,{a:clamp(k)})}}
+      txt("≈ 4 層樓",1700,846,44,C.sign,{al:"right",a:pr(t,113.2,113.6,LIN)})}
+    g.restore()}
+}
+
+// ===== 第 5 段：三種演算法找同一段路 =====
+const PN=[0,1,2].map(i=>$("p"+i)), PB=[VB[0],VB[1],VB[2],VB[3]], AR=PB[3]/PB[2];
+PN.forEach(p=>{const s=p.querySelector("svg");drawCampusMap(s,G,null);[...s.children][4].style.display="none";[...s.children][1].style.opacity=.6});
+const NAME=["Dijkstra","A*","Bellman-Ford"],COL=[C.red,C.blue,C.orange],SAY=["從起點往四面八方擴散","多看「離終點的直線距離」","每一輪檢查全部道路"];
+const AVG={visited:[62.0,36.6],checked:[78.4,48.9,1878.4],ms:[.091,.196,.543]};   // README 第七章的平均值
+const eqL=y=>[0,1,2].map(i=>({x:80+i*600,y,w:560})), act=n=>{const o=[];let k=0;for(let i=0;i<3;i++)o.push(i===n?{x:90,y:128,w:1180}:{x:1390,y:170+(k++)*340,w:440});return o};
+// 第 5 段：三個面板在第 t 秒的位置和大小
+function layoutAt(t){const seq=[[0,eqL(330)],[145.0,act(0)],[148.8,act(1)],[153.9,eqL(130)],[157.5,act(2)],[162.4,eqL(130)]];let L=seq[0][1];
+  for(let i=1;i<seq.length;i++){const p=pr(t,seq[i][0],seq[i][0]+.75);if(p>0)L=L.map((q,k)=>({x:mix(q.x,seq[i][1][k].x,p),y:mix(q.y,seq[i][1][k].y,p),w:mix(q.w,seq[i][1][k].w,p)}))}return L}
+const TC=[C.red,C.blue,'#A86400'];const PLAY=[[145.6,148.5],[149.5,152.9],[158.1,161.9]];
+// 第 5 段：三種演算法輪流播放搜尋過程（137～176 秒）
+function race(t){
+  $("bg").style.background=C.paper;showMap(0);
+  const L=layoutAt(t),A=pr(t,141.3,141.7,LIN);
+  g=co;
+  L.forEach((q,i)=>{const h=q.w*AR,n=PN[i];n.style.display="block";n.style.width=q.w+"px";n.style.height=h+"px";n.style.transform=`translate(${q.x}px,${q.y}px)`;n.style.opacity=A;
+    const k=q.w/PB[2],at=p=>[q.x+(p[0]-PB[0])*k,q.y+(p[1]-PB[1])*k],R=RACE[i],col=COL[i],st=R.c.steps,big=clamp((q.w-440)/740);
+    const p=clamp((t-PLAY[i][0])/(PLAY[i][1]-PLAY[i][0])),N=t<PLAY[i][0]?0:Math.min(st.length,1+Math.floor(p*st.length)),done=pr(t,PLAY[i][1],PLAY[i][1]+.6);
+    g.save();g.globalAlpha=A;g.save();g.beginPath();g.roundRect(q.x,q.y,q.w,h,22);g.clip();
+    if(i===2&&N>0&&p<1){const f=p*st.length-(N-1),sx=q.x+f*q.w*1.15;  // 每一輪一道掃描線掃過全部道路
+      G.edges.forEach(e=>{poly(e.path.map(at),col,mix(3,7,big),{a:.55})});g.save();g.beginPath();g.rect(sx-q.w*.22,q.y,q.w*.22,h);g.clip();G.edges.forEach(e=>poly(e.path.map(at),"#B85F00",mix(4,10,big)));g.restore();poly([[sx,q.y],[sx,q.y+h]],col,4,{a:.7})}
+    if(done>0){const l=raceLine.cut(done).map(at);poly(l,"#fff",mix(9,17,big));poly(l,col,mix(5,10,big))}
+    const lit=new Set();for(let s=0;s<N;s++)st[s][0].forEach(id=>lit.add(id));
+    lit.forEach(id=>{const z=at([P[id].x,P[id].y]);dot(...z,mix(5,10,big),col,"#fff",mix(1.5,3,big))});
+    if(N>0&&p<1&&i<2)st[N-1][0].forEach(id=>{const z=at([P[id].x,P[id].y]);g.beginPath();g.arc(...z,mix(11,22,big),0,7);g.strokeStyle=col;g.lineWidth=5;g.stroke()});
+    dot(...at([P.P1.x,P.P1.y]),mix(8,15,big),C.start,"#fff",4);dot(...at([P.gateN.x,P.gateN.y]),mix(8,15,big),C.end,"#fff",4);
+    g.restore();
+    txt(NAME[i],q.x+4,q.y-20,mix(34,60,big),TC[i]);
+    if(big>.3&&t>145.2&&t<162.6){const v=(big-.3)/.7;txt(SAY[i],q.x+4+tw(NAME[i],mix(34,60,big))+30,q.y-22,36,C.ink,{a:v});
+      if(N>0){const chk=st[N-1][1],y=q.y+h+22,s=i===2?"第 "+N+" 輪　檢查道路 "+chk+" 次":"處理 "+lit.size+" 個地點　檢查道路 "+chk+" 次";const w=tw(s,40)+56;box(q.x,y,w,74,18,col,{a:v});txt(s,q.x+28,y+38,40,"#fff",{bl:"middle",a:v})}}
+    g.restore()});
+  txt("同一段路：1 操場 → 北側出入口",80,140,56,C.sign,{a:vis(t,141.5,145.1,.4,.3)});txt("用程式的地圖資料和演算法重播",80,200,34,C.muted,{a:vis(t,141.5,145.1,.4,.3)});
+  // 長條圖
+  const bars=(a,b,title,vals,max,unit,fmt,hot)=>{const v=vis(t,a,b,.4,.3);if(v<=0)return;g.save();g.globalAlpha=v;box(80,520,1760,390,26,"#fff",{shadow:"rgba(28,42,34,.14)"});txt(title,124,580,38,C.ink);txt("1056 組起終點的平均",1796,578,30,C.muted,{al:"right"});
+    vals.forEach((n,i)=>{const p=pr(t,a+.25+i*.25,a+1.3+i*.25,OUT),y=(vals.length===2?630:614)+i*(vals.length===2?130:98),hh=vals.length===2?90:70,w=Math.max(8,n/max*1010*p),dim=hot(i);txt(NAME[i],124,y+hh/2,42,TC[i],{bl:"middle",a:dim});box(430,y,w,hh,12,COL[i],{a:dim});txt(fmt(n*p)+unit,430+w+22,y+hh/2,48,C.ink,{bl:"middle",a:dim})});g.restore()};
+  bars(154.4,157.5,"平均處理幾個地點",AVG.visited,80," 個",n=>n.toFixed(1),()=>1);
+  const s6=pr(t,155.7,156.1,BACK);if(s6>0&&t<157.5)pill("約六成",1330,805,52,C.blue,"#fff",{k:s6,a:vis(t,155.6,157.5,.1,.3)});
+  bars(162.7,166.9,"平均檢查幾次道路",AVG.checked,1878.4," 次",n=>n.toFixed(1),()=>1);
+  const s7=pr(t,164.3,164.7,BACK);if(s7>0&&t<166.9)pill("約 "+Math.round(AVG.checked[2]/AVG.checked[0])+" 倍",1200,650,52,C.orange,C.ink,{k:s7,a:vis(t,164.2,166.9,.1,.3)});
+  const sm=vis(t,167.0,170.0,.35,.3);if(sm>0){g.save();g.globalAlpha=sm;box(80,560,1760,250,26,C.sign,{shadow:"rgba(28,42,34,.2)"});txt("三種都找到同一條路："+Math.round(RACE[0].cost)+" 公尺",960,668,76,"#fff",{al:"center",bl:"middle"});txt("差別在「找的時候做了多少事」",960,750,42,C.leaf,{al:"center",bl:"middle"});g.restore()}
+  const win=pr(t,172.6,173.2,LIN);
+  bars(170.0,178,"平均每次花多少時間",AVG.ms,.543," 毫秒",n=>n.toFixed(3),i=>i===0?1:1-.6*win);
+  const s8=pr(t,173.6,174.0,BACK);if(s8>0)pill("小地圖上最快",1080,649,46,C.gold,C.ink,{k:s8});
+}
+
+// ===== 結尾 =====
+const stairs=G.edges.filter(e=>e.stairs), tour=measured(routePoints(G,run(dijkstra,"P6","gateN").path));
+// 結尾：下一步計畫、合照和 QR code（247～267 秒）
+function ending(t){
+  $("bg").style.background=C.sign;
+  const flat=pr(t,252.2,253.6);
+  let c=mixCam({cx:905,cy:345,s:1.36,rx:60,rz:mix(-14,4,pr(t,247.2,252.6,LIN)),sx:1040,sy:640},{cx:VB[0]+VB[2]/2,cy:VB[1]+VB[3]/2,s:1.36,rx:0,rz:0,sx:1130,sy:470},flat);
+  const out=pr(t,257.3,258.0,LIN);
+  rig(c);showMap(mix(.4,.55,flat)*(1-out),0,1);g=cu;g.save();g.globalAlpha=1-out;
+  const r=1-flat;
+  // 之後要量海拔：沿路走過的地點亮起來
+  G.edges.forEach(e=>poly(edge3(e,r),"rgba(255,255,255,.75)",5));
+  const sweep=pr(t,248.6,252.0,bez(.4,0,.6,1)), ord=G.order.slice().sort((a,b)=>P[a].x+P[a].y*.4-P[b].x-P[b].y*.4);
+  let n=0;ord.forEach((id,i)=>{const base=SV[id],on=base||i/110<sweep;if(on)n++;const q=pj(P[id].x,P[id].y,zOf(id,r));poly([pj(P[id].x,P[id].y,0),q],"rgba(255,255,255,.2)",1.5,{a:r});dot(q[0],q[1],mix(on?9.5:7,5.5,flat),flat>.5?"#fff":on?C.gold:"#7D978A",C.sign,2)});
+  const g1=vis(t,247.4,252.5,.4,.3);
+  if(g1>0){g.save();g.globalAlpha=g1*(1-out);box(80,70,690,300,28,"rgba(16,38,29,.94)",{shadow:"rgba(0,0,0,.3)"});pill("下一步・還在規劃",250,126,32,C.gold,C.ink);txt("用手機氣壓計量海拔",120,232,58,"#fff");txt("現在依實地坡度修正："+Q.corrected+" 個地點",120,292,36,"#CFE0D3");txt("目標：全部 "+Q.places+" 個地點",120,342,36,C.gold);
+    // 手機
+    const px=1620,py=250;box(px-85,py-160,170,320,26,"#0E1713",{stroke:"#fff",lw:5});box(px-68,py-130,136,250,8,C.sign2);txt("氣壓計",px,py-88,28,C.leaf,{al:"center"});g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=10;g.beginPath();g.arc(px,py+20,46,Math.PI*.8,Math.PI*2.2);g.stroke();const an=Math.PI*(.95+1.0*(.5+.35*Math.sin(t*1.3)));poly([[px,py+20],[px+38*Math.cos(an),py+20+38*Math.sin(an)]],C.gold,8);g.restore()}
+  // 樓梯要避開
+  const g2=vis(t,252.9,258.0,.4,.4);
+  if(g2>0){g.save();g.globalAlpha=g2;
+    const ok=pr(t,254.8,256.6);G.edges.forEach(e=>{if(!e.stairs){const x=(e.path[0][0]-VB[0])/VB[2],p=clamp(ok*1.6-x*.6);if(p>0)poly(pjs(measured(e.path).cut(p)),"#7FD1FF",8)}});
+    stairs.forEach((e,i)=>{const k=pr(t,253.0+i*.09,253.4+i*.09,BACK),l=pjs(e.path);poly(l,C.end,13,{a:clamp(k)});const q=pj(...midOf(e));if(k>0){dot(q[0],q[1],18*k,C.end,"#fff",3);const z=7*k;poly([[q[0]-z,q[1]-z],[q[0]+z,q[1]+z]],"#fff",4);poly([[q[0]+z,q[1]-z],[q[0]-z,q[1]+z]],"#fff",4)}});
+    box(70,560,650,330,28,"rgba(16,38,29,.95)",{shadow:"rgba(0,0,0,.3)"});pill("下一步・還在規劃",240,616,32,C.gold,C.ink);txt("標出無障礙路線",110,722,58,"#fff");dot(128,778,15,C.end,"#fff",3);txt("避開 "+Q.stairs+" 段樓梯",160,790,38,"#E8EDDF");poly([[112,840],[146,840]],"#7FD1FF",9);txt("沒有樓梯的路，再量坡度",160,853,38,"#E8EDDF");g.restore()}
+  g.restore();
+  // 合影：看過的畫面從四面八方回來，中間是 QR code
+  if(t>257.4){
+    const it=[["web",300,205,470,-4,-500,-300],["desktop",290,520,430,3,-600,100],["quality",310,800,440,-3,-500,400],["pareto",1625,205,470,4,500,-300],["phone",1500,590,205,-4,200,600],["race",1735,590,0,4,600,100]];
+    it.forEach(([id,x,y,w,ro,dx,dy],i)=>{if(!w)return;const a=257.5+i*.14,p=pr(t,a,a+.6,BACK);img(id,x+dx*(1-p),y+dy*(1-p),w,{r:ro*(2-p),k:mix(1.15,1,p),a:clamp((t-a)/.2)*(1-.18*pr(t,258.6,259.2,LIN))})});
+    g=co;
+    { // 演算法比較的小卡（用真的搜尋結果畫）
+      const a=258.1,p=pr(t,a,a+.6,BACK),al=clamp((t-a)/.2);if(al>0){g.save();g.globalAlpha=al*(1-.18*pr(t,258.6,259.2,LIN));g.translate(1760+500*(1-p),600);g.rotate(.05);box(-120,-190,240,380,18,"#fff",{shadow:"rgba(0,0,0,.4)",blur:40});txt("檢查道路",0,-140,30,C.ink,{al:"center"});AVG.checked.forEach((n,i)=>{const h=Math.max(8,n/1878.4*230);box(-90+i*66,150-h,48,h,6,COL[i])});g.restore()}}
+    const u=pr(t,257.9,258.5,LIN),up=40*(1-pr(t,257.9,258.7,OUT));
+    g.save();g.globalAlpha=u;txt("謝謝觀看",960,140+up,100,"#fff",{al:"center"});
+    box(745,185+up,430,430,28,"#fff",{shadow:"rgba(0,0,0,.4)",blur:50});g.drawImage($("qr"),771,211+up,378,378);
+    txt("掃描就能用網頁版",960,672+up,38,C.leaf,{al:"center"});txt("boris05291-dev.github.io/campus-nav",960,728+up,42,"#fff",{al:"center"});txt("A115510310 張栢睿　A115510326 余朋軒",960,784+up,32,"#E8EDDF",{al:"center"});
+    ["旁白配音：Windows 內建文字轉語音（Microsoft Yating）　影片剪輯：AI 協助（Claude）","畫面：網頁版和資料品質儀表板的實際操作錄影；說明動畫用程式的地圖資料和演算法畫出來，沒有 AI 生成的畫面"].forEach((s,i)=>txt(s,960,972+i*44,27,"rgba(232,237,223,.85)",{al:"center"}));
+    g.restore();
+  }
+}
+
+// ===== 時間軸：哪一秒畫哪一幕；fade 是和前後錄影交接的靜格 =====
+const FADES=[[62.55,62.9,"p62",1],[89.5,89.8,"p89",0],[91.25,91.6,"p91",1],[101,101.35,"p101",0],[114.65,115,"p115",1],[135.1,135.4,"p135",0],[136.85,137.2,"p137",1],[141.3,141.65,"p141",0],[178.15,178.5,"p178",1],[216.3,216.6,"p216",0],[218.15,218.5,"p218",1],[245.4,245.7,"p245",0]];
+const PRE={};
+// 等圖片和字型都載入完，才能開始截圖
+async function ready(){for(const f of FADES){const i=new Image();i.src="img/"+f[2]+".png";await i.decode();PRE[f[2]]=i}for(const i of document.images)if(i.id!=="still")await i.decode();await document.fonts.ready;return INFO}
+const XF=[[33.35,33.7],[35.15,35.5],[60.8,61.15],[176.2,176.55],[247.2,247.5]];  // 自己鏡頭之間的交叉淡化
+// 看現在是第幾秒，決定畫哪一幕
+function scene(t){
+  if(t<33.525)opening(t);else if(t<35.325)card(2,t-33.35);else if(t<60.975)graphScene(t);else if(t<63)card(3,t-60.8);
+  else if(t<92)card(4,t-89.5);else if(t<116)slopeScene(t);else if(t<138)card(5,t-135.1);else if(t<176.375)race(t);else if(t<179)card(6,t-176.2);
+  else if(t<219)card(7,t-216.3);else if(t<247.35)card(8,t-245.4);else ending(t)}
+// 畫出第 t 秒的完整畫面
+function render(t){
+  cu.clearRect(0,0,1920,1080);co.clearRect(0,0,1920,1080);PN.forEach(p=>p.style.display="none");["web","pareto","desktop","quality","phone"].forEach(i=>$(i).style.display="none");
+  scene(t);
+  let sa=0;for(const[a,b,id,dir]of FADES)if(t>=a-1e-6&&t<b){sa=IO((t-a)/(b-a));if(!dir)sa=1-sa;if($("still").dataset.k!==id){$("still").src=PRE[id].src;$("still").dataset.k=id}}
+  $("still").style.opacity=sa;
+  // 自己的鏡頭交接：很短地暗一下綠色底（0.17 秒淡出、0.17 秒淡入）
+  let ba=0;for(const[a,b]of XF){const m=(a+b)/2;if(t>a&&t<b)ba=clamp(1.3*(1-Math.abs(t-m)/(b-m)))}
+  $("black").style.background=C.sign;$("black").style.opacity=ba;
+  if(t>266.35){$("black").style.background="#000";$("black").style.opacity=clamp((t-266.35)/.5)}
+}
+// 等瀏覽器真的畫完再截圖
+const show=t=>{render(t);return $("still").decode().catch(()=>0).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))};
+</script></body></html>

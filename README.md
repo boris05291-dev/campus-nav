@@ -148,7 +148,7 @@ campus-nav/
 │   └── view_pieces.py   把小段的編號、坡度畫在地圖上，方便檢查
 ├── .github/workflows/test.yml  每次 push 到 GitHub 就自動跑全部測試（含網頁版比對、地圖資料有沒有同步）
 ├── tests/               unittest 測試（共 130 個）；test_map.json 是 4 個點的小地圖，pareto_map.json 是 8 個點的小地圖，bad_maps.json 是 Python 和網頁版共用的壞資料
-├── report/              書面報告：期末報告、企劃書、程式說明、影片介紹腳本（.md 是正本，.docx、.pdf 由 tools/make_report.py 產生）
+├── report/              書面報告：期末報告、企劃書、程式說明、影片介紹腳本（.md 是正本，.docx、.pdf 由 tools/make_report.py 產生）；影片製作/ 是介紹影片說明動畫的製作檔
 └── docs/                網頁版（JavaScript），放在 GitHub Pages，沒網路也能直接打開
     ├── index.html、app.js 畫面
     ├── quality.html、quality.js 資料品質儀表板（確認率、海拔來源、待實測的項目）
